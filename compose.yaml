@@ -1,0 +1,89 @@
+# Shared development image, permissions, source tree, and Go caches.
+x-development: &development
+  build:
+    context: .
+    args:
+      DEV_UID: "${DEV_UID:-1001}"
+      DEV_GID: "${DEV_GID:-1001}"
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - &project
+      type: bind
+      source: .
+      target: /workspaces/abq-dog
+    - &go-mod-cache
+      type: volume
+      source: go-mod-cache
+      target: /home/dev/go/pkg/mod
+    - &go-build-cache
+      type: volume
+      source: go-build-cache
+      target: /home/dev/.cache/go-build
+
+services:
+  dev:
+    <<: *development
+    # Keep the development toolbox running for docker compose exec.
+    command: ["sleep", "infinity"]
+    # Give Chromium more shared memory than Docker's default.
+    shm_size: "1gb"
+    volumes:
+      - *project
+      - *go-mod-cache
+      - *go-build-cache
+      - type: bind
+        source: "${PI_DATA_DIR:-${HOME}/pi-data/abq-dog}"
+        target: /home/dev/.pi/agent
+        bind:
+          create_host_path: false
+
+  app:
+    <<: *development
+    # Air alone owns rebuilding and restarting the web server.
+    command: ["air", "-c", ".air.toml"]
+    healthcheck:
+      # Check that Go is listening
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    <<: *development
+    # No worker executable exists yet; reserve its independent container.
+    command: ["sleep", "infinity"]
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8888:80"
+    volumes:
+      - type: bind
+        source: ./caddy
+        target: /etc/caddy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./public
+        target: /srv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/media
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  go-mod-cache:
+  go-build-cache:

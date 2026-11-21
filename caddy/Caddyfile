@@ -1,0 +1,19 @@
+# Development only: plain HTTP inside the Compose network.
+:80 {
+	# Strip /static/ before looking up files in public/ (mounted at /srv).
+	handle_path /static/* {
+		root * /srv
+		file_server
+	}
+
+	# Strip /media/ before looking up published runtime assets.
+	handle_path /media/* {
+		root * /media
+		file_server
+	}
+
+	# Forward all other requests unchanged to Go.
+	handle {
+		reverse_proxy app:8081
+	}
+}
