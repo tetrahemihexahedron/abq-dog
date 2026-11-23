@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-arg GO_VERSION=1.27.3
+arg GO_VERSION=1.27.4
 arg NODE_VERSION=26.13.0
 
 # Use the same Debian release for Node and the development image.
