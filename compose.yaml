@@ -45,8 +45,8 @@ services:
     # Air alone owns rebuilding and restarting the web server.
     command: ["air", "-c", ".air.toml"]
     healthcheck:
-      # Check that Go is listening
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/"]
+      # Check that Go can serve HTTP without logging a page request.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 10s
       timeout: 2s
       retries: 3

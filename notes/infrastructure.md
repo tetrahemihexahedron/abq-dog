@@ -11,7 +11,7 @@ The project and Pi data are mounted into containers rather than copied into the 
 `compose.yaml` defines four services:
 
 - `dev` stays running for the agent, shell, and tests, with extra shared memory for Chromium. Only this service mounts Pi data.
-- `app` runs Air with `.air.toml` to build and supervise `./cmd/server`. An HTTP healthcheck probes Go at `/`.
+- `app` runs Air with `.air.toml` to build and supervise `./cmd/server`. An HTTP healthcheck probes Go at `/healthz`, which returns an empty 200 response without request logging. This checks HTTP responsiveness, not dependencies.
 - `worker` is an idle placeholder until a worker executable is implemented.
 - `caddy` uses `caddy/Caddyfile`. Its host mounts are limited to `caddy/`, `public/`, and `data/media/`, all read-only.
 

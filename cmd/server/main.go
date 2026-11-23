@@ -7,7 +7,15 @@ import (
 )
 
 func main() {
+	log.Println("Go server listening on :8081")
+	log.Fatal(http.ListenAndServe(":8081", newHandler()))
+}
+
+func newHandler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Go received %s %s", r.Method, r.URL.Path)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -24,6 +32,5 @@ func main() {
 </html>`)
 	})
 
-	log.Println("Go server listening on :8081")
-	log.Fatal(http.ListenAndServe(":8081", mux))
+	return mux
 }
