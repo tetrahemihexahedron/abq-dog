@@ -2,13 +2,24 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 )
 
 func main() {
-	log.Println("Go server listening on :8081")
-	log.Fatal(http.ListenAndServe(":8081", newHandler()))
+	logger := newLogger(os.Stderr)
+	server := &http.Server{
+		Addr:     ":8081",
+		Handler:  newHandler(),
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	}
+
+	logger.Info("Go server listening on :8081")
+	if err := server.ListenAndServe(); err != nil {
+		logger.Error("Go server failed", "error", err)
+		os.Exit(1)
+	}
 }
 
 func newHandler() http.Handler {
@@ -17,7 +28,6 @@ func newHandler() http.Handler {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("Go received %s %s", r.Method, r.URL.Path)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprintln(w, `<!doctype html>
 <html lang="en">
