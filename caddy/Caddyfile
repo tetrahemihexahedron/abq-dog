@@ -1,5 +1,10 @@
 # Development only: plain HTTP inside the Compose network.
 :80 {
+	log {
+		format json
+	}
+	log_skip /healthz
+
 	# Strip /static/ before looking up files in public/ (mounted at /srv).
 	handle_path /static/* {
 		root * /srv
