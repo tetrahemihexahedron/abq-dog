@@ -39,7 +39,7 @@ The developer wants to work in small, incremental steps and to read and understa
 
 Plan types, interfaces, data contracts, and function signatures carefully, aiming for consistent, intuitive code that is easy to read, maintain, and extend.
 
-Look for structural improvements as the codebase grows. Before adding features or changing behavior, consider refactoring the existing code to improve readability or maintainability.
+Look for structural improvements as the codebase grows. Before adding features or changing behavior, consider refactoring the existing code to improve readability or maintainability. When introducing a new pattern, consider its future use. Prioritize design and making small well-structured modifications, not simply minimizing the number of changed lines or files. Avoid throwaway shortcuts.
 
 ### Docker
 
