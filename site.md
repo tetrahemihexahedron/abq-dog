@@ -29,6 +29,14 @@ testdata/             # Sample inputs for automated tests
 
 (Package names may change.)
 
+Template and fixed-asset organization:
+
+- `templates/`: shared page layouts.
+- `templates/pages/`: page templates, grouped by logical page or route.
+- `public/css/`: shared and page- or feature-specific stylesheets.
+- `assets/images/`: site source material, organized by purpose or feature.
+- `public/images/`: browser-ready site images, organized by purpose or feature.
+
 ## Runtime structure
 
 There will be three containers:
