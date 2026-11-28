@@ -8,7 +8,10 @@ from node:${NODE_VERSION}-trixie-slim as node
 from golang:${GO_VERSION}-trixie
 
 # Compilers and SQLite headers support Go packages that use CGO.
-# libvips tools and headers support image manipulations and Go bindings.
+# libvips headers support Go bindings.
+# libvips-tools provides vipsthumbnail; libheif-plugin-aomenc is needed for
+# AVIF output because --no-install-recommends skips libheif's recommended
+# encoder plugins.
 run apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
@@ -19,6 +22,7 @@ run apt-get update \
         iproute2 \
         jq \
         less \
+        libheif-plugin-aomenc \
         libimage-exiftool-perl \
         libsqlite3-dev \
         libvips-dev \
