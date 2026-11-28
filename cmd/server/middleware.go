@@ -23,7 +23,11 @@ func handlerWithRequestLogger(logger *slog.Logger, next http.Handler) http.Handl
 			requestID = uuid.NewV4().String()
 		}
 
-		scopedLogger := logger.With("request_id", requestID)
+		scopedLogger := logger.With(
+			"request_id", requestID,
+			"method", r.Method,
+			"path", r.URL.Path,
+		)
 		ctx := context.WithValue(r.Context(), requestLoggerKey{}, scopedLogger)
 		w.Header().Set("X-Request-ID", requestID)
 		next.ServeHTTP(w, r.WithContext(ctx))

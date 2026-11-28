@@ -30,7 +30,7 @@ func TestRequestLogger(t *testing.T) {
 				requestLogger(r.Context()).Info("request event")
 				w.WriteHeader(http.StatusNoContent)
 			}))
-			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			request := httptest.NewRequest(http.MethodPost, "/dogs?token=not-for-logs", nil)
 			for _, value := range tt.values {
 				request.Header.Add("X-Request-ID", value)
 			}
@@ -70,6 +70,15 @@ func TestRequestLogger(t *testing.T) {
 			if got := entry["service"]; got != "server" {
 				t.Errorf("service = %v, want server", got)
 			}
+			if got := entry["method"]; got != http.MethodPost {
+				t.Errorf("method = %v, want POST", got)
+			}
+			if got := entry["path"]; got != "/dogs" {
+				t.Errorf("path = %v, want /dogs", got)
+			}
+			if strings.Contains(logOutput.String(), "not-for-logs") {
+				t.Error("query string leaked into log output")
+			}
 		})
 	}
 }
@@ -82,10 +91,13 @@ func TestRequestLoggerScope(t *testing.T) {
 	}))
 
 	var previousID string
-	for range 2 {
+	for _, request := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/dogs", nil),
+		httptest.NewRequest(http.MethodPost, "/submissions", nil),
+	} {
 		logOutput.Reset()
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+		handler.ServeHTTP(response, request)
 		id := response.Header().Get("X-Request-ID")
 		if id == "" || id == previousID {
 			t.Fatalf("request ID = %q, want a fresh ID", id)
@@ -99,6 +111,12 @@ func TestRequestLoggerScope(t *testing.T) {
 		if got := entry["request_id"]; got != id {
 			t.Errorf("logged request_id = %v, want %q", got, id)
 		}
+		if got := entry["method"]; got != request.Method {
+			t.Errorf("method = %v, want %q", got, request.Method)
+		}
+		if got := entry["path"]; got != request.URL.Path {
+			t.Errorf("path = %v, want %q", got, request.URL.Path)
+		}
 		if got := bytes.Count(logOutput.Bytes(), []byte(`"request_id":`)); got != 1 {
 			t.Errorf("request_id field count = %d, want 1", got)
 		}
@@ -110,7 +128,9 @@ func TestRequestLoggerScope(t *testing.T) {
 	if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
 		t.Fatalf("decode process log entry: %v", err)
 	}
-	if id, ok := entry["request_id"]; ok {
-		t.Errorf("request_id leaked into process log: %v", id)
+	for _, key := range []string{"request_id", "method", "path"} {
+		if value, ok := entry[key]; ok {
+			t.Errorf("%s leaked into process log: %v", key, value)
+		}
 	}
 }
