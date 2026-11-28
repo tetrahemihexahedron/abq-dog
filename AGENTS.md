@@ -49,9 +49,11 @@ Pin the versions of software with build arguments or use Debian stable packages.
 
 Use lowercase Dockerfile instructions.
 
-### Go
+### Go tests
 
 Keep tests alongside the code they exercise.
+
+Full coverage is **not** a goal. Do not test internal implementation details or unlikely edge cases, and strive to make the tests robust to superficial changes. Temporary placeholder code does not need tests.
 
 Include `go test -race ./...` in regular Go checks.
 
