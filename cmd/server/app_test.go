@@ -22,7 +22,8 @@ func TestHealthcheck(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var logOutput bytes.Buffer
-			handler := newHandler(newLogger(&logOutput))
+			app := &application{logger: newLogger(&logOutput)}
+			handler := app.newHandler()
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
 
