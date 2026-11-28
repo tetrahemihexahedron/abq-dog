@@ -11,7 +11,7 @@ func main() {
 	logger := newLogger(os.Stderr)
 	server := &http.Server{
 		Addr:     ":8081",
-		Handler:  newHandler(),
+		Handler:  newHandler(logger),
 		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
@@ -22,7 +22,7 @@ func main() {
 	}
 }
 
-func newHandler() http.Handler {
+func newHandler(logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -42,5 +42,5 @@ func newHandler() http.Handler {
 </html>`)
 	})
 
-	return mux
+	return handlerWithRequestLogger(logger, mux)
 }

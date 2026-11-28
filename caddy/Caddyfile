@@ -4,6 +4,8 @@
 		format json
 	}
 	log_skip /healthz
+	log_append request_id {http.request.uuid}
+	header X-Request-ID {http.request.uuid}
 
 	# Strip /static/ before looking up files in public/ (mounted at /srv).
 	handle_path /static/* {
@@ -17,8 +19,11 @@
 		file_server
 	}
 
-	# Forward all other requests unchanged to Go.
+	# Forward application requests with Caddy's request ID.
 	handle {
-		reverse_proxy app:8081
+		reverse_proxy app:8081 {
+			header_up X-Request-ID {http.request.uuid}
+			header_down -X-Request-ID
+		}
 	}
 }
