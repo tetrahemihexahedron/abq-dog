@@ -57,6 +57,8 @@ Log failures once where they are handled. Lower layers should wrap and return er
 
 Add recovery middleware inside the request-logger middleware so it can log the same request ID, sanitized panic details, and a stack from `runtime/debug.Stack`. The existing HTTP error-log bridge does not supply that context. Recovery cannot replace an already committed response; avoid duplicate panic reports from application recovery and `net/http`.
 
+For the minimal implementation, use a deferred function that calls `recover`. Pass an existing `http.ErrAbortHandler` through without logging. For other panics, log once with the request logger and `stack: string(debug.Stack())`, then panic with `http.ErrAbortHandler`. This lets `net/http` abort the response without a second panic report. Leave response tracking and custom 500 handling for later.
+
 If a checked request-logger lookup replaces the current fail-fast assertion, treat a missing logger as a handler-wiring error rather than silently substituting another logger.
 
 ## Further extensions
