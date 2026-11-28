@@ -1,6 +1,10 @@
 package main
 
-import "os"
+import (
+	"io"
+	"log/slog"
+	"os"
+)
 
 func main() {
 	app := &application{
@@ -13,4 +17,8 @@ func main() {
 		app.logger.Error("Go server failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+func newLogger(output io.Writer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(output, nil)).With("service", "server")
 }
