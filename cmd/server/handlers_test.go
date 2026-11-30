@@ -1,0 +1,84 @@
+package main
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestHome(t *testing.T) {
+	var logOutput bytes.Buffer
+	app, err := newApplication(newLogger(&logOutput), os.DirFS("../../templates"))
+	if err != nil {
+		t.Fatalf("initialize application: %v", err)
+	}
+	handler := app.newHandler()
+
+	for _, tt := range []struct {
+		name   string
+		method string
+		path   string
+		status int
+	}{
+		{"get", http.MethodGet, "/", http.StatusOK},
+		{"head", http.MethodHead, "/", http.StatusOK},
+		{"post", http.MethodPost, "/", http.StatusMethodNotAllowed},
+		{"unknown path", http.MethodGet, "/not-found", http.StatusNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
+
+			if response.Code != tt.status {
+				t.Fatalf("status = %d, want %d", response.Code, tt.status)
+			}
+			if tt.status == http.StatusOK {
+				if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+					t.Errorf("content type = %q, want text/html; charset=utf-8", got)
+				}
+				if tt.method == http.MethodGet && !strings.Contains(response.Body.String(), "<title>Dogs of Albuquerque</title>") {
+					t.Error("response does not contain the rendered site title")
+				}
+			}
+		})
+	}
+	if logOutput.Len() != 0 {
+		t.Errorf("unexpected log output: %q", logOutput.String())
+	}
+}
+
+func TestHealthcheck(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		method string
+		path   string
+		status int
+	}{
+		{"get", http.MethodGet, "/healthz", http.StatusOK},
+		{"head", http.MethodHead, "/healthz", http.StatusOK},
+		{"post", http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
+		{"trailing slash", http.MethodGet, "/healthz/", http.StatusNotFound},
+		{"subpath", http.MethodGet, "/healthz/other", http.StatusNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var logOutput bytes.Buffer
+			app := &application{logger: newLogger(&logOutput)}
+			handler := app.newServer().Handler
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
+
+			if response.Code != tt.status {
+				t.Errorf("status = %d, want %d", response.Code, tt.status)
+			}
+			if tt.status == http.StatusOK && response.Body.Len() != 0 {
+				t.Errorf("body = %q, want empty", response.Body.String())
+			}
+			if logOutput.Len() != 0 {
+				t.Errorf("unexpected log output: %q", logOutput.String())
+			}
+		})
+	}
+}

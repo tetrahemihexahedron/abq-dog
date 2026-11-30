@@ -4,7 +4,7 @@
 
 - Go uses `log/slog` JSON output to stderr, with an INFO minimum level and `service: "server"`. Startup and server failures are logged; `http.Server.ErrorLog` uses the same output but has no request context.
 - Caddy owns the public request ID: it replaces client-supplied IDs, records `request_id` in its native JSON access logs, forwards the ID to Go, and sets the response header. Go also returns the ID for direct development requests; Caddy removes that upstream response copy to avoid duplication.
-- Go's middleware attaches `request_id`, `method`, and `path` to a request-scoped logger. A missing, invalid, or ambiguous ID gets a fresh UUID. There are no application request events yet; routine access logging belongs to Caddy.
+- Go's middleware attaches `request_id`, `method`, and `path` to a request-scoped logger. A missing, invalid, or ambiguous ID gets a fresh UUID. Application request failures use this logger; routine access logging belongs to Caddy.
 - `/healthz` remains quiet in both services. Compose probes Go directly. Go tests cover request metadata, fallback IDs, logger isolation, and healthcheck behavior, but not correlation through Caddy.
 
 See `cmd/server/` and `caddy/Caddyfile` for implementation and tests.
