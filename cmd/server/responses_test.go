@@ -9,6 +9,36 @@ import (
 	"testing"
 )
 
+func TestRender(t *testing.T) {
+	var logOutput bytes.Buffer
+	app := &application{
+		logger: newLogger(&logOutput),
+		templates: map[string]*template.Template{
+			"test.html": template.Must(template.New("base.html").Parse(`<p>Hello, {{.Name}}!</p>`)),
+		},
+	}
+	data := struct{ Name string }{Name: "Juniper"}
+	handler := handlerWithRequestLogger(app.logger, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// set the status code to something other than 200, since it would be 200 if not set
+		app.render(w, r, http.StatusCreated, "test.html", data)
+	}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if response.Code != http.StatusCreated {
+		t.Errorf("status = %d, want %d", response.Code, http.StatusCreated)
+	}
+	if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("content type = %q, want text/html; charset=utf-8", got)
+	}
+	if got := response.Body.String(); got != "<p>Hello, Juniper!</p>" {
+		t.Errorf("body = %q, want rendered template with supplied data", got)
+	}
+	if logOutput.Len() != 0 {
+		t.Errorf("unexpected log output: %q", logOutput.String())
+	}
+}
+
 func TestRenderErrors(t *testing.T) {
 	for _, tt := range []struct {
 		name      string
