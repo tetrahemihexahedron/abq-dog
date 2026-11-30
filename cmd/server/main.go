@@ -16,7 +16,7 @@ func main() {
 
 	server := app.newServer()
 
-	app.logger.Info("Go server listening on :8081")
+	app.logger.Info("Starting HTTP server listening on :8081")
 	if err := server.ListenAndServe(); err != nil {
 		app.logger.Error("Go server failed", "error", err)
 		os.Exit(1)
