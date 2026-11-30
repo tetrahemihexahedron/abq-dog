@@ -8,16 +8,12 @@ import (
 
 func main() {
 	logger := newLogger(os.Stderr)
-	templates, err := loadTemplates(os.DirFS("templates"))
+	app, err := newApplication(logger, os.DirFS("templates"))
 	if err != nil {
-		logger.Error("Template loading failed", "error", err)
+		logger.Error("Application initialization failed", "error", err)
 		os.Exit(1)
 	}
 
-	app := &application{
-		logger:    logger,
-		templates: templates,
-	}
 	server := app.newServer()
 
 	if err := server.ListenAndServe(); err != nil {

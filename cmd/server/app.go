@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"net/http"
 )
@@ -10,6 +11,18 @@ import (
 type application struct {
 	logger    *slog.Logger
 	templates map[string]*template.Template
+}
+
+func newApplication(logger *slog.Logger, templateFiles fs.FS) (*application, error) {
+	templates, err := loadTemplates(templateFiles)
+	if err != nil {
+		return nil, fmt.Errorf("load templates: %w", err)
+	}
+
+	return &application{
+		logger:    logger,
+		templates: templates,
+	}, nil
 }
 
 func (app *application) newServer() *http.Server {
