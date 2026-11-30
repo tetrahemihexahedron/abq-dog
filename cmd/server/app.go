@@ -2,12 +2,14 @@ package main
 
 import (
 	"fmt"
+	"html/template"
 	"log/slog"
 	"net/http"
 )
 
 type application struct {
-	logger *slog.Logger
+	logger    *slog.Logger
+	templates map[string]*template.Template
 }
 
 func (app *application) newServer() *http.Server {
