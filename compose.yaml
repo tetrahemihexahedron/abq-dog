@@ -2,6 +2,7 @@
 x-development: &development
   build:
     context: .
+    target: dev
     args:
       DEV_UID: "${DEV_UID:-1001}"
       DEV_GID: "${DEV_GID:-1001}"

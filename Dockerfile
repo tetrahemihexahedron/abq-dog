@@ -5,7 +5,7 @@ arg NODE_VERSION=26.13.0
 
 # Use the same Debian release for Node and the development image.
 from node:${NODE_VERSION}-trixie-slim as node
-from golang:${GO_VERSION}-trixie
+from golang:${GO_VERSION}-trixie as dev
 
 # Compilers and SQLite headers support Go packages that use CGO.
 # libvips headers support Go bindings.
