@@ -44,6 +44,7 @@ services:
     <<: *development
     # Air alone owns rebuilding and restarting the web server.
     command: ["air", "-c", ".air.toml"]
+    stop_grace_period: 10s
     healthcheck:
       # Check that Go can serve HTTP without logging a page request.
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/healthz"]

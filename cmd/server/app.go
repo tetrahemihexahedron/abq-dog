@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"time"
 )
 
 type application struct {
@@ -27,9 +28,14 @@ func newApplication(logger *slog.Logger, templateFiles fs.FS) (*application, err
 
 func (app *application) newServer() *http.Server {
 	return &http.Server{
-		Addr:     ":8081",
-		Handler:  app.newHandler(),
-		ErrorLog: slog.NewLogLogger(app.logger.Handler(), slog.LevelError),
+		Addr:              ":8081",
+		Handler:           app.newHandler(),
+		ErrorLog:          slog.NewLogLogger(app.logger.Handler(), slog.LevelError),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       3 * time.Minute,
+		MaxHeaderBytes:    32 * 1024,
 	}
 }
 
