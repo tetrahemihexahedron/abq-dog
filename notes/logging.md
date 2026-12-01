@@ -7,7 +7,7 @@
 - Go's middleware attaches `request_id`, `method`, and `path` to a request-scoped logger. A missing, invalid, or ambiguous ID gets a fresh UUID. Application request failures use this logger; routine access logging belongs to Caddy.
 - `/healthz` remains quiet in both services. Compose probes Go directly. Go tests cover request metadata, fallback IDs, logger isolation, and healthcheck behavior, but not correlation through Caddy.
 
-See `cmd/server/` and `caddy/Caddyfile` for implementation and tests.
+See `cmd/server/`, `caddy/Caddyfile`, and `caddy/Caddyfile.prod` for implementation and tests.
 
 ## Request correlation: remaining work and options
 
@@ -88,8 +88,17 @@ For a future worker, use `service: "worker"` and job-scoped fields. Retain `orig
 
 - Do not log request bodies, credentials, cookies, arbitrary headers, or raw query strings. Check error text and external-service responses for secrets and personal information too.
 - The current Go `path` excludes the query string, but not private path components. Before adding URLs containing edit/preview tokens or personal information, omit the path or log a route-shaped value such as `/submissions/{edit_token}/edit` rather than the actual token.
-- Apply privacy filtering to Caddy as well. Its native access logs can retain sensitive URI and header values; defaults are not a complete privacy policy. Go-side redaction alone is insufficient.
-- Decide client-IP detail and bounded rotation/retention before retaining traffic history. DEBUG output must meet the same privacy requirements as other levels.
+- Keep DEBUG logging disabled in production. Local DEBUG logging may include additional request details when using synthetic/test data. Do not log real credentials or session cookies at any level; apply production privacy rules when debugging real visitor data.
+
+### Production Caddy policy
+
+`caddy/Caddyfile.prod` defines production logging.
+
+- Retain full client IP addresses for troubleshooting and traffic/abuse analysis. Note that request counts and IP addresses are not reliable unique-visitor counts.
+- Strip query strings from request URIs and referrers before logging; omit referrer fragments too. This affects logs only, not requests forwarded to Go. If logging particular query parameters becomes useful, explicitly allowlist those rather than retaining arbitrary query strings.
+- Omit request/response header objects and authenticated user IDs. Preserve only user-agent and sanitized referrer values as separate fields, excluding cookies, credentials, and arbitrary headers. Apply the same JSON privacy filters to Caddy's operational logger so proxy errors do not bypass request filtering.
+- Write JSON access logs to `/var/log/caddy/access.log`. Caddy handles log rotation, configured in `caddy/Caddyfile.prod`.
+- Future production Compose must persist `/var/log/caddy` in a private, non-public host directory. Caddy operational logs remain on stderr; bounded Docker log rotation for those is separate and still to be configured.
 
 ## References
 

@@ -1,0 +1,58 @@
+# Share privacy filtering between access logs and operational errors.
+(log_format) {
+	format filter {
+		wrap json
+		fields {
+			request>uri regexp "[?].*$" ""
+			request>headers delete
+			resp_headers delete
+			user_id delete
+			referer regexp "[?#].*$" ""
+		}
+	}
+}
+
+{
+	log {
+		import log_format
+	}
+}
+
+# The domain enables automatic HTTPS and HTTP-to-HTTPS redirects.
+albuquerque.dog {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		import log_format
+	}
+	log_skip /healthz
+	log_append request_id {http.request.uuid}
+	# Retain only these headers, rather than arbitrary request/response headers.
+	log_append user_agent {http.request.header.User-Agent}
+	log_append referer {http.request.header.Referer}
+
+	header X-Request-ID {http.request.uuid}
+
+	# Strip /static/ before looking up packaged assets in /srv.
+	handle_path /static/* {
+		root * /srv
+		file_server
+	}
+
+	# Strip /media/ before looking up published runtime assets.
+	handle_path /media/* {
+		root * /media
+		file_server
+	}
+
+	# Forward application requests with Caddy's request ID.
+	handle {
+		reverse_proxy app:8081 {
+			header_up X-Request-ID {http.request.uuid}
+			header_down -X-Request-ID
+		}
+	}
+}
