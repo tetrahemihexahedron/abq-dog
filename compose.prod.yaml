@@ -1,0 +1,64 @@
+name: abq-dog-prod
+
+x-production: &production
+  platform: linux/amd64
+  restart: unless-stopped
+  stop_grace_period: 10s
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  app:
+    <<: *production
+    image: "ghcr.io/tetrahemihexahedron/abq-dog-server:${RELEASE_TAG:?Set RELEASE_TAG}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+
+  caddy:
+    <<: *production
+    image: "ghcr.io/tetrahemihexahedron/abq-dog-caddy:${RELEASE_TAG:?Set RELEASE_TAG}"
+    depends_on:
+      app:
+        condition: service_healthy
+    # Allow non-root listeners on 80/443.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - type: volume
+        source: caddy-data
+        target: /data
+      - type: volume
+        source: caddy-config
+        target: /config
+      - type: bind
+        source: "${PROD_LOG_DIR:?Set PROD_LOG_DIR to an absolute host path}"
+        target: /var/log/caddy
+        bind:
+          create_host_path: false
+    healthcheck:
+      # Probe Caddy's loopback-only admin API without depending on Go or DNS/TLS.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:2019/config/"]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  caddy-data:
+  caddy-config:
