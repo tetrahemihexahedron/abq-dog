@@ -1,0 +1,31 @@
+# Only send release build inputs. Runtime data, Git/Pi state, local configuration,
+# caches, and generated output stay out of the context by default.
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!templates/
+!templates/**
+!public/
+!public/**
+!caddy/
+caddy/*
+!caddy/Caddyfile.prod
+
+# Exclude local artifacts and secrets even within the allowed directories.
+**/.git
+**/.pi
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/.cache
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+**/.gitkeep
+**/*~
+**/*.swp
+**/*.swo

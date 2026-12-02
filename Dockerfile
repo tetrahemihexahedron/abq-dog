@@ -1,11 +1,14 @@
 # syntax=docker/dockerfile:1
 
+arg DEBIAN_RELEASE=trixie
 arg GO_VERSION=1.27.4
 arg NODE_VERSION=26.13.0
+arg CADDY_VERSION=2.11.9
 
-# Use the same Debian release for Node and the development image.
-from node:${NODE_VERSION}-trixie-slim as node
-from golang:${GO_VERSION}-trixie as dev
+# Share Go and Debian versions without inheriting the development toolbox.
+from golang:${GO_VERSION}-${DEBIAN_RELEASE} as go-base
+from node:${NODE_VERSION}-${DEBIAN_RELEASE}-slim as node
+from go-base as dev
 
 # Compilers and SQLite headers support Go packages that use CGO.
 # libvips headers support Go bindings.
@@ -13,7 +16,7 @@ from golang:${GO_VERSION}-trixie as dev
 # AVIF output because --no-install-recommends skips libheif's recommended
 # encoder plugins.
 run apt-get update \
-    && apt-get install -y --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential \
         ca-certificates \
         curl \
@@ -92,3 +95,56 @@ user dev
 # Reap child processes and forward signals when running tools in the container.
 entrypoint ["/usr/bin/tini", "--"]
 cmd ["bash"]
+
+# Set --platform when building; AMD64 builds use emulation on our ARM64 host.
+from go-base as server-build
+workdir /src
+
+copy go.* ./
+run --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+copy cmd/server/ ./cmd/server/
+run --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -o /out/server ./cmd/server
+
+# Shared Go runtime: Debian libraries, TLS trust, and a fixed non-root identity.
+from debian:${DEBIAN_RELEASE}-slim as runtime
+run apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --no-create-home \
+        --home-dir /nonexistent --shell /usr/sbin/nologin app
+
+workdir /app
+user app:app
+
+from runtime as server
+# Install curl for the HTTP healthcheck probe.
+user root
+run apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+user app:app
+
+copy --from=server-build /out/server /usr/local/bin/server
+copy templates/ ./templates/
+expose 8081
+entrypoint ["/usr/local/bin/server"]
+
+# Keep release assets separate from Go and from published runtime media.
+from caddy:${CADDY_VERSION}-alpine as caddy
+# Compose permits low ports via a namespaced sysctl, without binary capabilities.
+run addgroup -S -g 10001 caddy \
+    && adduser -S -D -H -u 10001 -G caddy \
+        -h /nonexistent -s /sbin/nologin caddy \
+    && mkdir -p /data/caddy /config/caddy /var/log/caddy \
+    && chown -R caddy:caddy /data /config /var/log/caddy \
+    && chmod 0700 /data /data/caddy /config /config/caddy /var/log/caddy \
+    && setcap -r /usr/bin/caddy
+
+copy public/ /srv/
+copy caddy/Caddyfile.prod /etc/caddy/Caddyfile
+user caddy:caddy
