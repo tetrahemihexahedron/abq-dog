@@ -98,7 +98,7 @@ For a future worker, use `service: "worker"` and job-scoped fields. Retain `orig
 - Strip query strings from request URIs and referrers before logging; omit referrer fragments too. This affects logs only, not requests forwarded to Go. If logging particular query parameters becomes useful, explicitly allowlist those rather than retaining arbitrary query strings.
 - Omit request/response header objects and authenticated user IDs. Preserve only user-agent and sanitized referrer values as separate fields, excluding cookies, credentials, and arbitrary headers. Apply the same JSON privacy filters to Caddy's operational logger so proxy errors do not bypass request filtering.
 - Write JSON access logs to `/var/log/caddy/access.log`. Caddy handles log rotation, configured in `caddy/Caddyfile.prod`.
-- Future production Compose must persist `/var/log/caddy` in a private, non-public host directory. Caddy operational logs remain on stderr; bounded Docker log rotation for those is separate and still to be configured.
+- `compose.prod.yaml` persists `/var/log/caddy` in a private host directory owned by the shared production UID/GID `10001:10001`. Operational logs remain on stderr and use Docker's bounded `local` logging driver; access-file rotation remains Caddy's responsibility.
 
 ## References
 

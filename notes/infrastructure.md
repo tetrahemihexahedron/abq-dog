@@ -1,31 +1,12 @@
-# infrastructure.md
+# Containers and deployment
 
-## Development image
+The container definitions live in [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml), and [`compose.prod.yaml`](../compose.prod.yaml); host-side commands live in [`justfile`](../justfile). Development and production images, Compose configuration, and release build/push recipes are implemented. Deployment automation and the first live deployment remain.
 
-`Dockerfile` defines a Debian 13 (Trixie) development image with tools appropriate for developing the site, along with Pi and Air. The user is `dev`, a non-root user with no sudo access.
+## Development
 
-The project and Pi data are mounted into containers rather than copied into the image.
+`dev` is the workspace for Pi, shells, and code checks. Go runs separately under Air in `app`, with Caddy providing the frontend. The development `worker` is still an idle placeholder. Run Docker, Compose, and Just on the host; do not start a second Go server in `dev`.
 
-## Development Compose setup
-
-`compose.yaml` defines four services:
-
-- `dev` stays running for the agent, shell, and tests, with extra shared memory for Chromium. Only this service mounts Pi data.
-- `app` runs Air with `.air.toml` to build and supervise `./cmd/server`. An HTTP healthcheck probes Go at `/healthz`, which returns an empty 200 response without request logging. This checks HTTP responsiveness, not dependencies.
-- `worker` is an idle placeholder until a worker executable is implemented.
-- `caddy` uses `caddy/Caddyfile`. Its host mounts are limited to `caddy/`, `public/`, and `data/media/`, all read-only.
-
-`dev`, `app`, and `worker` use the same Dockerfile and bind-mount the project at `/workspaces/abq-dog`, including shared runtime files under `data/`. They share named volumes for Go's module and build caches. Restarting `app` does not interrupt `dev` or `worker`.
-
-Pi data is mounted at `/home/dev/.pi/agent` in `dev`, from `${HOME}/pi-data/abq-dog` on the host. Export `PI_DATA_DIR` to an absolute path to use another host directory.
-
-## Host commands
-
-Run `just` commands on the Docker host, from the project directory. Run code checks in `dev`; Air runs the web server separately in `app`, so do not start another server in `dev`.
-
-On Linux, export `DEV_UID` and `DEV_GID` to match host ownership for bind mounts, for example `export DEV_UID="$(id -u)" DEV_GID="$(id -g)"`. Both default to `1001`; ensure the Pi data directory is writable by the container's UID/GID.
-
-Before starting Compose for the first time, create the Pi data and media directories:
+On Linux, set `DEV_UID` and `DEV_GID` to match host ownership. Pi state lives outside the checkout, by default under `$HOME/pi-data/abq-dog`; use an absolute `PI_DATA_DIR` to override it. Prepare the bind-mounted directories before first use:
 
 ```sh
 mkdir -p "${PI_DATA_DIR:-$HOME/pi-data/abq-dog}" data/media
@@ -33,23 +14,48 @@ just up
 just shell
 ```
 
-`just up` builds and starts the services; `just shell` opens Bash in `dev`.
+Use `just --list` for the available host workflows. Restarting `app` does not interrupt the workspace or its tools.
 
-Other host commands:
+The frontend is at `http://localhost:8888` on the host and `http://caddy` from `dev`. Go is directly accessible at `http://app:8081/` from `dev`. Playwright CLI is available there for headless browser inspection.
 
-- `just pi` starts Pi in `dev`.
-- `just logs` follows all service logs; `just app-logs` follows Go server and Air output.
-- `just restart-app` restarts Air after `.air.toml` changes or for recovery.
-- `just reload-caddy` loads Caddyfile changes without restarting Caddy.
-- `just browser-check` verifies that Chromium launches and captures a screenshot.
-- `just down` stops and removes the containers; project files, Pi data, and Go cache volumes remain.
+Source and fixed assets are bind-mounted for live development. Air rebuilds Go after relevant edits; a build failure stops the old server but leaves Air watching for corrections. Browser refresh is manual. Caddy can continue serving static assets while Go is unavailable; missing assets return 404 rather than falling through to Go.
 
-## Requests and frontend inspection
+## Production and persistent state
 
-Caddy publishes plain HTTP only at `http://localhost:8888` on the host. From `dev`, use `http://caddy` for the frontend and `curl --fail http://app:8081/` to check Go directly.
+Production uses `compose.prod.yaml` alone, not as an override of the development configuration. Its separate project name, `abq-dog-prod`, also identifies its named volumes. The initial deployment needs only Go and Caddy. Code, templates, and fixed assets come from images; writable runtime state stays outside them.
 
-Caddy waits for `app` to become healthy at startup. Once running, it continues serving `/static/*` and `/media/*` if `app` stops, while application requests return 502. Missing static or media files return a Caddy 404 rather than falling through to Go.
+Caddy's `/data` and `/config` named volumes survive container replacement, preserving certificates and other state across releases. Replacing an image does not reinitialize existing volumes. Keep the project name stable and avoid `docker compose down -v` during deployment. Volume persistence does not protect against loss of the host.
 
-Static file changes appear immediately through the bind mounts. Air rebuilds and restarts Go after relevant edits; a build failure stops the old server but leaves Air watching, so fixing and saving the code allows automatic recovery. Browser refresh is manual.
+Use [`.env.example`](../.env.example) as the template for production settings outside the checkout, for example `/etc/abq-dog/prod.env`. Host state paths should also be absolute and independent of release directories. The access-log directory must exist before starting Caddy and be private to the production identity, UID/GID `10001:10001`, matching the planned host account `abqdog`. Future application-data mounts will use the same identity.
 
-Playwright CLI uses headless Chromium to inspect pages, interact with elements, and take screenshots; no display server or separately configured MCP server is needed. Open `http://caddy` from `dev` for frontend work. `playwright-cli --help` lists the inspection commands.
+## Releases
+
+Build production images on the development Docker host and push them to GHCR; the droplet only pulls them. Production targets `linux/amd64`, using Buildx emulation on the current ARM64 development machine.
+
+Publish from a clean checkout. Both images receive the same date-based tag (`YYYY-MM-DD.N`) and Git-based tag (`git-<12-character-commit>`). These are aliases for the same build, not separate builds. Treat published tags as immutable and publish at most once per commit; deployment and rollback select a shared tag for all components.
+
+On the build host, copy `.env.example` to `.env`. Keep `RELEASE_TAG` there rather than exporting it, because host environment variables take precedence. GHCR authentication uses the exported host `GITHUB_USERNAME` and `GITHUB_TOKEN`; publishing requires a suitable PAT, normally a classic PAT with `write:packages`.
+
+After committing the release's source changes:
+
+```sh
+just set-next-release-tag
+just build-release  # Optional build-only check.
+just push-release   # Authenticates, builds using the cache, and pushes both images.
+```
+
+Select the tag in a separate Just invocation because `.env` is loaded at startup. Retry failed builds or pushes without advancing it again. Tag sequencing is local to `.env`; the recipes do not check GHCR for existing releases or prevent overwrites.
+
+## Logs and healthchecks
+
+Operational logs go to stderr with bounded Docker retention; Caddy rotates access logs in the persistent host directory. Docker's operational logs disappear when a container is removed. See [logging.md](logging.md) for privacy, request correlation, and application-logging work.
+
+Compose probes Go's HTTP responsiveness and Caddy's admin API independently. These checks do not establish public DNS/TLS reachability, send alerts, or automatically restart unhealthy-but-running containers.
+
+## Remaining work and future adjustments
+
+- **Deployment:** add host-side pull/start and rollback recipes using production Compose alone, preserving existing volumes. Verify the first deployment's DNS, HTTPS, healthchecks, and persistence. Consider checking for published tags before pushing to guard against accidental overwrites.
+- **Application storage:** when persistence or runtime media is implemented, introduce `PROD_DATA_DIR`, for example `/srv/abq-dog/data`. Mount it read-write at `/app/data` in Go and eventually the worker. Mount only its published `media/` subdirectory read-only at `/media` in Caddy; keep private uploads and intermediate files outside it. Set ownership and readable media permissions, and establish coordinated database/file backups and restoration before accepting uploads.
+- **Worker and native dependencies:** add a production worker target and service when its executable exists, rather than deploying the placeholder. SQLite and image-processing packages may require CGO and shared libraries in the AMD64 build and runtime images. Keep shared versions aligned across environments and heavier processing dependencies confined to the worker when possible.
+- **Server limits:** revisit request read/write limits and shutdown budgets when adding uploads or longer requests. Go's write deadline also includes reading the request body. Keep Go's idle timeout longer than Caddy's upstream keepalive timeout, and Docker's stop grace period longer than Go's shutdown timeout. The current limits are in `cmd/server/app.go` and `cmd/server/main.go`.
+- **Monitoring and recovery:** add external uptime/TLS-expiry checks and host CPU, memory, and free-disk alerts, then worker backlog/failure alerts when applicable. Define off-host backups and restoration for persistent state. Hosted error tracking or off-host log shipping can be added if local logs are insufficient.
