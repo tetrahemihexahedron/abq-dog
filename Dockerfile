@@ -52,7 +52,7 @@ run GOBIN=/usr/local/bin go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNC
 copy --from=node /usr/local/bin/node /usr/local/bin/node
 copy --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 
-arg PI_VERSION=1.5.0
+arg PI_VERSION=1.7.0
 arg PLAYWRIGHT_CLI_VERSION=0.1.23
 run ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
