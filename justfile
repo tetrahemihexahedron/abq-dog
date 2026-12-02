@@ -1,3 +1,6 @@
+# Load local release settings without overriding the host environment.
+set dotenv-load
+
 # List the available host-side commands.
 default:
     @just --list
@@ -42,3 +45,81 @@ reload-caddy:
 # Check Chromium in a separate session; keep outputs outside the source tree.
 browser-check:
     docker compose exec --workdir /tmp dev bash -c 'trap "playwright-cli -s=browser-check close" EXIT; playwright-cli -s=browser-check open about:blank && playwright-cli -s=browser-check screenshot --filename=/tmp/browser-check.png'
+
+# Advance the date-based release tag in .env using the host's local date.
+set-next-release-tag:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -f .env ]]; then
+        echo 'Copy .env.example to .env before setting a release tag.' >&2
+        exit 1
+    fi
+    today="$(date +%Y-%m-%d)"
+    next_tag="$today.1"
+    current_tag="${RELEASE_TAG:-}"
+    if [[ -n "$current_tag" ]]; then
+        if [[ ! "$current_tag" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\.([1-9][0-9]*)$ ]]; then
+            echo 'RELEASE_TAG must be empty or a date-based release tag: YYYY-MM-DD.N.' >&2
+            exit 1
+        fi
+        tag_date="${BASH_REMATCH[1]}"
+        suffix="${BASH_REMATCH[2]}"
+        if [[ "$tag_date" > "$today" ]]; then
+            echo 'RELEASE_TAG is dated in the future; check the tag and host clock.' >&2
+            exit 1
+        elif [[ "$tag_date" == "$today" ]]; then
+            next_tag="$today.$((suffix + 1))"
+        fi
+    fi
+    temporary="$(mktemp .env.XXXXXX)"
+    trap 'rm -f "$temporary"' EXIT
+    awk -v tag="$next_tag" '
+        /^[[:space:]]*(export[[:space:]]+)?RELEASE_TAG[[:space:]]*=/ {
+            print "RELEASE_TAG=" tag
+            found = 1
+            next
+        }
+        { print }
+        END { if (!found) print "RELEASE_TAG=" tag }
+    ' .env > "$temporary"
+    mv "$temporary" .env
+    printf 'RELEASE_TAG=%s\n' "$next_tag"
+
+# Log in to GHCR using the GitHub credentials exported on the host.
+ghcr-login:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    : "${GITHUB_USERNAME:?Export GITHUB_USERNAME on the host}"
+    : "${GITHUB_TOKEN:?Export GITHUB_TOKEN on the host}"
+    printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_USERNAME" --password-stdin
+
+# Build both production images locally, each with date-based and Git-based tags.
+build-release:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    : "${RELEASE_TAG:?Set RELEASE_TAG in .env or the host environment}"
+    if [[ ! "$RELEASE_TAG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[1-9][0-9]*$ ]]; then
+        echo 'RELEASE_TAG must be a date-based release tag: YYYY-MM-DD.N (N starts at 1).' >&2
+        exit 1
+    fi
+    if [[ -n "$(git status --porcelain)" ]]; then
+        echo 'Commit or remove uncommitted changes before building a release.' >&2
+        exit 1
+    fi
+    git_tag="git-$(git rev-parse --short=12 HEAD)"
+    for target in server caddy; do
+        image="ghcr.io/tetrahemihexahedron/abq-dog-$target"
+        docker buildx build --platform linux/amd64 --target "$target" \
+            --tag "$image:$RELEASE_TAG" --tag "$image:$git_tag" --load .
+    done
+
+# Authenticate, build using the cache, and push both tags for each production image.
+push-release: ghcr-login build-release
+    #!/usr/bin/env bash
+    set -euo pipefail
+    git_tag="git-$(git rev-parse --short=12 HEAD)"
+    for target in server caddy; do
+        image="ghcr.io/tetrahemihexahedron/abq-dog-$target"
+        docker push "$image:$RELEASE_TAG"
+        docker push "$image:$git_tag"
+    done
