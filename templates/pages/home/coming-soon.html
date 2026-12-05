@@ -3,28 +3,30 @@
 {{end}}
 
 {{define "content"}}
-    <picture class="illustration">
-      <source
-        media="(orientation: portrait)"
-        type="image/avif"
-        srcset="/static/images/coming-soon/narrow-720x1280.avif 720w, /static/images/coming-soon/narrow-1080x1920.avif 1080w"
-        sizes="(max-aspect-ratio: 9/16) 56.25svh, 100vw">
-      <source
-        media="(orientation: portrait)"
-        type="image/jpeg"
-        srcset="/static/images/coming-soon/narrow-720x1280.jpg 720w, /static/images/coming-soon/narrow-1080x1920.jpg 1080w"
-        sizes="(max-aspect-ratio: 9/16) 56.25svh, 100vw">
-      <source
-        type="image/avif"
-        srcset="/static/images/coming-soon/wide-1920x1080.avif 1920w, /static/images/coming-soon/wide-2560x1440.avif 2560w"
-        sizes="(max-aspect-ratio: 16/9) 177.78svh, 100vw">
-      <img
-        src="/static/images/coming-soon/wide-1920x1080.jpg"
-        srcset="/static/images/coming-soon/wide-1920x1080.jpg 1920w, /static/images/coming-soon/wide-2560x1440.jpg 2560w"
-        sizes="(max-aspect-ratio: 16/9) 177.78svh, 100vw"
-        width="1920"
-        height="1080"
-        alt="Dogs riding in colorful hot-air balloons above the Sandia Mountains at sunset."
-        fetchpriority="high">
-    </picture>
+    <div class="balloon-scene wide-content gutterless">
+      <picture>
+        <source
+          media="(orientation: portrait)"
+          type="image/avif"
+          srcset="/static/images/coming-soon/narrow-720x1280.avif 720w, /static/images/coming-soon/narrow-1080x1920.avif 1080w"
+          sizes="">
+        <source
+          media="(orientation: portrait)"
+          type="image/jpeg"
+          srcset="/static/images/coming-soon/narrow-720x1280.jpg 720w, /static/images/coming-soon/narrow-1080x1920.jpg 1080w"
+          sizes="100vw">
+        <source
+          type="image/avif"
+          srcset="/static/images/coming-soon/wide-1920x1080.avif 1920w, /static/images/coming-soon/wide-2560x1440.avif 2560w"
+          sizes="100vw">
+        <img
+          src="/static/images/coming-soon/wide-1920x1080.jpg"
+          srcset="/static/images/coming-soon/wide-1920x1080.jpg 1920w, /static/images/coming-soon/wide-2560x1440.jpg 2560w"
+          sizes="100vw"
+          width="1920"
+          height="1080"
+          alt="Dogs riding in colorful hot-air balloons above the Sandia Mountains at sunrise."
+          fetchpriority="high">
+      </picture>
+    </div>
 {{end}}

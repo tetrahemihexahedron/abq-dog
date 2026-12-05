@@ -1,7 +1,138 @@
-body {
-  margin: 0;
+@layer base, components;
+
+/**
+* global CSS variables and default styles
+**/
+@layer base {
+
+  @font-face {
+    font-family: "Passero";
+    src: url("../fonts/Passero_One/PasseroOne-Regular.woff2") format("woff2");
+    font-weight: 400;
+  }
+
+  /** Tokens and global CSS variables **/
+
+  :root {
+    /** tokens **/
+
+    --color-eggplant-500: hsl(268, 30%, 32%);
+    --color-eggplant-700: hsl(268, 26%, 23%);
+    --color-clay-500: hsl(22, 60%, 68%);
+    --color-turquoise-400: hsl(196, 86%, 73%);
+
+    --color-ivory: hsl(39, 50%, 90%);
+
+    --font-family-passero: "Passero", system-ui, sans-serif;
+
+    /** variables **/
+
+    --background-color-default: var(--color-ivory);
+
+    --gutter-width-default: 16px;
+
+    --content-width-narrow: 45rem;
+    --content-width-default: 60rem;
+    --content-width-wide: 75rem;
+  }
+
+  /** Global default styles **/
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /** Default element styles **/
+
+  body {
+    margin: 0;
+
+    /** TODO: define site's default font styles on body **/
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  figcaption {
+    max-inline-size: 75ch;
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  img {
+    display: block;
+  }
 }
 
-.site-header {
-  height: 220px;
+@layer components {
+
+  .site-header {
+    padding-top: 48px;
+    padding-bottom: 58px;
+
+    background-color: var(--color-eggplant-700);
+    color: var(--color-ivory);
+
+    font-family: var(--font-family-passero);
+    font-size: 96px; /** TODO: replace with responsive font sizing **/
+    text-align: center;
+
+    box-shadow:
+      0 0 0 4px var(--color-eggplant-700) inset,
+      0 0 0 8px var(--color-clay-500) inset,
+      0 0 0 12px var(--color-eggplant-500) inset,
+      0 0 0 16px var(--color-turquoise-400) inset;
+  }
+
+  .page-wrapper {
+    min-block-size: 100vh;
+    min-block-size: 100svh;
+
+    background-color: var(--background-color-default);
+
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-wrapper header {
+    flex: 0 0 auto;
+  }
+
+  .page-wrapper main {
+    flex: 1 0 auto;
+  }
+
+  .content-wrapper > * {
+    --content-width: var(--content-width-default);
+    --gutter-width: var(--gutter-width-default);
+
+    margin-inline: auto;
+    max-inline-size: min(
+      100% - 2 * var(--gutter-width),
+      var(--content-width)
+    );
+  }
+
+  .content-wrapper > .wide-content {
+    --content-width: var(--content-width-wide);
+  }
+
+  .content-wrapper > .narrow-content {
+    --content-width: var(--content-width-narrow);
+  }
+
+  .content-wrapper > .gutterless {
+    --gutter-width: 0px;
+  }
 }
