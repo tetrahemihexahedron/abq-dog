@@ -1,6 +1,6 @@
 # Containers and deployment
 
-The container definitions live in [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml), and [`compose.prod.yaml`](../compose.prod.yaml); host-side commands live in [`justfile`](../justfile). Development and production images, Compose configuration, and release build/push recipes are implemented. Deployment automation and the first live deployment remain.
+The container definitions live in [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml), and [`compose.prod.yaml`](../compose.prod.yaml); host-side commands live in [`justfile`](../justfile).
 
 ## Development
 
@@ -26,13 +26,13 @@ Production uses `compose.prod.yaml` alone, not as an override of the development
 
 Caddy's `/data` and `/config` named volumes survive container replacement, preserving certificates and other state across releases. Replacing an image does not reinitialize existing volumes. Keep the project name stable and avoid `docker compose down -v` during deployment. Volume persistence does not protect against loss of the host.
 
-Use [`.env.example`](../.env.example) as the template for production settings outside the checkout, for example `/etc/abq-dog/prod.env`. Host state paths should also be absolute and independent of release directories. The access-log directory must exist before starting Caddy and be private to the production identity, UID/GID `10001:10001`, matching the planned host account `abqdog`. Future application-data mounts will use the same identity.
+Copy [`.env.example`](../.env.example) to the Git-ignored `.env.prod` beside `justfile` for production settings. Host state paths should remain absolute and independent of release directories. The access-log directory must exist before starting Caddy and be private to the production identity, UID/GID `10001:10001`, matching the planned host account `abqdog`. Future application-data mounts will use the same identity.
 
 ## Releases
 
 Build production images on the development Docker host and push them to GHCR; the droplet only pulls them. Production targets `linux/amd64`, using Buildx emulation on the current ARM64 development machine.
 
-Publish from a clean checkout. Both images receive the same date-based tag (`YYYY-MM-DD.N`) and Git-based tag (`git-<12-character-commit>`). These are aliases for the same build, not separate builds. Treat published tags as immutable and publish at most once per commit; deployment and rollback select a shared tag for all components.
+Publish from a clean checkout, at most once per source commit. Both images receive the same date-based tag (`YYYY-MM-DD.N`) and Git-based tag (`git-<12-character-commit>`). These are aliases for the same build, not separate builds. Treat published tags as immutable; deployment and rollback select a shared tag for all components.
 
 On the build host, copy `.env.example` to `.env`. Keep `RELEASE_TAG` there rather than exporting it, because host environment variables take precedence. GHCR authentication uses the exported host `GITHUB_USERNAME` and `GITHUB_TOKEN`; publishing requires a suitable PAT, normally a classic PAT with `write:packages`.
 
