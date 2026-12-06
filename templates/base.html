@@ -9,7 +9,9 @@
 </head>
 <body class="page-wrapper">
   <header class="content-wrapper">
-    <div class="site-header wide-content gutterless">Dogs of Albuquerque</div>
+    {{block "site-header" .}}
+      <div class="site-header wide-content gutterless">Dogs of Albuquerque</div>
+    {{end}}
   </header>
   <main class="content-wrapper">
     {{block "content" .}}{{end}}
