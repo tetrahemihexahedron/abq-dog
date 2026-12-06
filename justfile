@@ -148,3 +148,16 @@ push-release: ghcr-login build-release
         docker push "$image:$RELEASE_TAG"
         docker push "$image:$git_tag"
     done
+
+# Run production Compose on the droplet, using settings from .env.prod.
+[group('prod')]
+[positional-arguments]
+prod +args:
+    @env -u RELEASE_TAG -u PROD_LOG_DIR docker compose --project-name abq-dog-prod \
+        --file compose.prod.yaml --env-file .env.prod "$@"
+
+# Pull the selected release, then start it and wait for healthy services.
+[group('prod')]
+deploy:
+    @just prod pull
+    @just prod up --detach --no-build --pull never --wait --wait-timeout 120
