@@ -1,3 +1,7 @@
+.page-wrapper {
+  position: relative;
+}
+
 main {
   display: flex;
   flex-direction: column;
@@ -15,4 +19,34 @@ main {
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+.banner-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.coming-soon-banner {
+  position: absolute;
+  top: clamp(0rem, 2.5rem - 4vw, 1.5rem);
+  right: 0;
+  width: 70%;
+  padding: clamp(8px, 1.5vw, 16px) 0;
+
+  /* Translate by the ribbon's own dimensions; rotate about its center. */
+  transform: translate(25%, 100%) rotate(30deg);
+
+  background-color: hsl(50, 89%, 64%);
+  color: var(--color-eggplant-700);
+  box-shadow: 0 4px 8px rgb(0 0 0 / 40%);
+
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.875rem, 2vw, 1.375rem);
+  line-height: 1.2;
+  text-align: center;
+  letter-spacing: .1em;
 }
