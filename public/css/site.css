@@ -9,6 +9,7 @@
     font-family: "Passero";
     src: url("../fonts/Passero_One/PasseroOne-Regular.woff2") format("woff2");
     font-weight: 400;
+    font-display: swap;
   }
 
   /** Tokens and global CSS variables **/
