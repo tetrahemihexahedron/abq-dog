@@ -9,20 +9,26 @@
           media="(orientation: portrait)"
           type="image/avif"
           srcset="/static/images/coming-soon/narrow-720x1280.avif 720w, /static/images/coming-soon/narrow-1080x1920.avif 1080w"
-          sizes="">
+          sizes="(min-width: 75rem) 75rem, 100vw"
+          width="720"
+          height="1280">
         <source
           media="(orientation: portrait)"
           type="image/jpeg"
           srcset="/static/images/coming-soon/narrow-720x1280.jpg 720w, /static/images/coming-soon/narrow-1080x1920.jpg 1080w"
-          sizes="100vw">
+          sizes="(min-width: 75rem) 75rem, 100vw"
+          width="720"
+          height="1280">
         <source
           type="image/avif"
           srcset="/static/images/coming-soon/wide-1920x1080.avif 1920w, /static/images/coming-soon/wide-2560x1440.avif 2560w"
-          sizes="100vw">
+          sizes="(min-width: 75rem) 75rem, 100vw"
+          width="1920"
+          height="1080">
         <img
           src="/static/images/coming-soon/wide-1920x1080.jpg"
           srcset="/static/images/coming-soon/wide-1920x1080.jpg 1920w, /static/images/coming-soon/wide-2560x1440.jpg 2560w"
-          sizes="100vw"
+          sizes="(min-width: 75rem) 75rem, 100vw"
           width="1920"
           height="1080"
           alt="Dogs riding in colorful hot-air balloons above the Sandia Mountains at sunrise."
