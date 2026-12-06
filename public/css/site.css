@@ -85,7 +85,7 @@
     color: var(--color-ivory);
 
     font-family: var(--font-family-passero);
-    font-size: 96px; /** TODO: replace with responsive font sizing **/
+    font-size: clamp(32px, 8vw, 96px);
     text-align: center;
 
     box-shadow:
