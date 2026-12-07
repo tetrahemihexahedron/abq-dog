@@ -80,6 +80,8 @@ for spec in \
 done
 ```
 
+Note that later 'wide' and 'narrow' in the names of the public variants were changed to 'landscape' and 'portrait'.
+
 ## Future scene background and balloon cutouts
 
 - Prepare clean sky-and-mountain artwork without balloons, labels, or title text baked in. Balloon cutouts will be independent foreground layers.
