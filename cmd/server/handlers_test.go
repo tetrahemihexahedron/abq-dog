@@ -39,8 +39,14 @@ func TestHome(t *testing.T) {
 				if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 					t.Errorf("content type = %q, want text/html; charset=utf-8", got)
 				}
-				if tt.method == http.MethodGet && !strings.Contains(response.Body.String(), "<title>Dogs of Albuquerque</title>") {
-					t.Error("response does not contain the rendered site title")
+				if tt.method == http.MethodGet {
+					body := response.Body.String()
+					if !strings.Contains(body, "<title>Dogs of Albuquerque</title>") {
+						t.Error("response does not contain the rendered site title")
+					}
+					if !strings.Contains(body, "COMING SOON!") {
+						t.Error("response does not contain the coming-soon message")
+					}
 				}
 			}
 		})
