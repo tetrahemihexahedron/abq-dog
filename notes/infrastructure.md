@@ -54,7 +54,7 @@ Compose probes Go's HTTP responsiveness and Caddy's admin API independently. The
 
 ## Remaining work and future adjustments
 
-- **Deployment:** add host-side pull/start and rollback recipes using production Compose alone, preserving existing volumes. Verify the first deployment's DNS, HTTPS, healthchecks, and persistence. Consider checking for published tags before pushing to guard against accidental overwrites.
+- **Release process**: Add a check for published tags before pushing to guard against accidental overwrites.
 - **Application storage:** when persistence or runtime media is implemented, introduce `PROD_DATA_DIR`, for example `/srv/abq-dog/data`. Mount it read-write at `/app/data` in Go and eventually the worker. Mount only its published `media/` subdirectory read-only at `/media` in Caddy; keep private uploads and intermediate files outside it. Set ownership and readable media permissions, and establish coordinated database/file backups and restoration before accepting uploads.
 - **Worker and native dependencies:** add a production worker target and service when its executable exists, rather than deploying the placeholder. SQLite and image-processing packages may require CGO and shared libraries in the AMD64 build and runtime images. Keep shared versions aligned across environments and heavier processing dependencies confined to the worker when possible.
 - **Server limits:** revisit request read/write limits and shutdown budgets when adding uploads or longer requests. Go's write deadline also includes reading the request body. Keep Go's idle timeout longer than Caddy's upstream keepalive timeout, and Docker's stop grace period longer than Go's shutdown timeout. The current limits are in `cmd/server/app.go` and `cmd/server/main.go`.
