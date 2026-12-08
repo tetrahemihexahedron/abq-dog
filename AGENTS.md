@@ -1,16 +1,12 @@
 # AGENTS.md
 
-This repository will contain code for a not-yet-deployed website featuring dogs in Albuquerque, New Mexico. See [site.md](site.md) for a description of the planned website.
+This repository contains code for a website featuring dogs in Albuquerque, New Mexico. Currently, the site serves a single static page, meant to be temporary, announcing that the site is 'coming soon'. See [site.md](site.md) for a description of the planned website.
 
 ## Goals
 
-The initial goal is to write Go code to serve a simple static page, stating that the site is coming soon.
+The initial goal is to write sufficient technical specifications to proceed with the development of the planned website, using specs developed while prototyping individual pieces of the site in other repositories.
 
-The second goal is to design the containers and orchestration required for deployment, including thinking about logging, monitoring, and the deployment process.
-
-When finished, the code will be deployed and the site will go live.
-
-At that point we will continue with development of the planned site's code in this repository, using specs developed while prototyping the individual pieces of the site in other repositories.
+At that point, we will continue with development of the planned site's code, using the developed specs.
 
 ## Development environment
 
@@ -59,10 +55,10 @@ Include `go test -race ./...` in regular Go checks.
 
 ## Repository as Source of Truth
 
-Rather than relying on chat history, read the relevant notes before starting work and record important conclusions, decisions and findings there.
+Rather than relying on chat history, read the relevant notes before starting work and record important conclusions, decisions and findings that aren't evident from the code there.
 
 Keep documentation concise and update existing documents when practical instead of creating unnecessary files.
 
-Not everything needs to be recorded: Only record rejected choices or directions if the rejection is unexpected, and don't document code behavior that is clear from reading the code.
+Not everything needs to be recorded: Only record rejected choices or directions if the rejection is unexpected, and don't document code behavior that is clear from reading the code. Don't record temporary state.
 
 When making requested edits to a document, don't add unnecessary instructions merely to be more explicit.
