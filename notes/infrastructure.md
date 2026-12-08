@@ -30,6 +30,8 @@ Production uses `compose.prod.yaml` alone, not as an override of the development
 
 Caddy's `/data` and `/config` named volumes survive container replacement, preserving certificates and other state across releases. Keep the Compose project name `abq-dog-prod` stable, because it determines the volume names. Do not remove volumes during deployment or rollback, for example with `just prod down --volumes`. Persistence does not protect against loss of the host.
 
+Keep packaged assets root-owned and grant read/traverse access during the image build, rather than assigning ownership to Caddy.
+
 ### Droplet setup
 
 The initial DO droplet is a basic droplet with 1vCPU, 1GB RAM, 25 GB SSD, and 1000 GB Transfer running Ubuntu 26.04 LTS x64, with Docker engine (Docker version 29.10.1, Docker Compose version v5.8.1) and Just installed. Resources will be scaled up as needed. The DNS records and firewall have been configured to serve albuquerque.dog.

@@ -146,5 +146,7 @@ run addgroup -S -g 10001 caddy \
     && setcap -r /usr/bin/caddy
 
 copy public/ /srv/
+# Keep assets root-owned while allowing non-root Caddy to read them.
+run chmod -R a+rX /srv
 copy caddy/Caddyfile.prod /etc/caddy/Caddyfile
 user caddy:caddy
