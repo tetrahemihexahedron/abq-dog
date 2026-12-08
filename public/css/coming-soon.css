@@ -30,23 +30,37 @@ main {
 }
 
 .coming-soon-banner {
-  position: absolute;
-  top: clamp(0rem, 2.5rem - 4vw, 1.5rem);
-  right: 0;
-  width: 70%;
-  padding: clamp(8px, 1.5vw, 16px) 0;
+  --ribbon-padding-block: 10px;
+  --ribbon-extension: 24px;
+  --ribbon-height: calc(1lh + 2 * var(--ribbon-padding-block));
 
-  /* Translate by the ribbon's own dimensions; rotate about its center. */
-  transform: translate(25%, 100%) rotate(30deg);
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max-content;
+  padding-block: var(--ribbon-padding-block);
+  /*
+   * Need at least the height of the ribbon to protect the text from clipping;
+   * extra length enlarges the corner.
+   */
+  padding-inline: calc(var(--ribbon-height) + var(--ribbon-extension));
+
+  /*
+   * Transform the ribbon so that the bottom left corner lies on the page's top edge
+   * and the bottom right corner lies on the right edge.
+   */
+  transform-origin: bottom left;
+  transform: translate(calc(100% * (1 - cos(45deg))), -100%) rotate(45deg);
 
   background-color: hsl(50, 89%, 64%);
   color: var(--color-eggplant-700);
-  box-shadow: 0 4px 8px rgb(0 0 0 / 40%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 40%);
 
   font-family: Arial, Helvetica, sans-serif;
   font-weight: 700;
-  font-size: clamp(0.875rem, 2vw, 1.375rem);
+  font-size: clamp(0.875rem, 0.75rem + 0.5vw, 1.125rem);
   line-height: 1.2;
   text-align: center;
   letter-spacing: .1em;
+  white-space: nowrap;
 }
