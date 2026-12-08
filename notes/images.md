@@ -12,7 +12,7 @@
 
 ## Coming-soon illustration
 
-The images used for the coming-soon landing page are complete illustrations, not the background layer for the eventual dynamic balloon scene. They will be the main illustration, filling at least the majority of the viewport. Only a coming-soon banner overlays the illustration, so no large text-safe area is needed within the artwork.
+The images used for the coming-soon landing page are complete illustrations, not the background layer for the eventual dynamic balloon scene. They will be the main illustration, filling at least the majority of the viewport. The coming-soon ribbon sits over the header corner, so no large text-safe area is needed within the artwork.
 
 ### Existing sources
 
