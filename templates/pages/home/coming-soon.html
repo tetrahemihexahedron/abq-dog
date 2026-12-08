@@ -1,3 +1,5 @@
+{{define "title"}}Dogs of Albuquerque coming soon{{end}}
+
 {{define "site-header"}}
   <h1 class="site-header wide-content gutterless">Dogs of Albuquerque</h1>
 {{end}}
@@ -7,39 +9,39 @@
 {{end}}
 
 {{define "content"}}
-    <div class="balloon-scene wide-content gutterless">
-      <picture>
-        <source
-          media="(orientation: portrait)"
-          type="image/avif"
-          srcset="/static/images/coming-soon/portrait-720x1280.avif 720w, /static/images/coming-soon/portrait-1080x1920.avif 1080w"
-          sizes="(min-width: 75rem) 75rem, 100vw"
-          width="720"
-          height="1280">
-        <source
-          media="(orientation: portrait)"
-          type="image/jpeg"
-          srcset="/static/images/coming-soon/portrait-720x1280.jpg 720w, /static/images/coming-soon/portrait-1080x1920.jpg 1080w"
-          sizes="(min-width: 75rem) 75rem, 100vw"
-          width="720"
-          height="1280">
-        <source
-          type="image/avif"
-          srcset="/static/images/coming-soon/landscape-1920x1080.avif 1920w, /static/images/coming-soon/landscape-2560x1440.avif 2560w"
-          sizes="(min-width: 75rem) 75rem, 100vw"
-          width="1920"
-          height="1080">
-        <img
-          src="/static/images/coming-soon/landscape-1920x1080.jpg"
-          srcset="/static/images/coming-soon/landscape-1920x1080.jpg 1920w, /static/images/coming-soon/landscape-2560x1440.jpg 2560w"
-          sizes="(min-width: 75rem) 75rem, 100vw"
-          width="1920"
-          height="1080"
-          alt="Dogs riding in colorful hot-air balloons above the Sandia Mountains at sunrise."
-          fetchpriority="high">
-      </picture>
-    </div>
-    <div class="banner-overlay wide-content gutterless">
-      <p class="coming-soon-banner">COMING SOON!</p>
-    </div>
+  <div class="balloon-scene wide-content gutterless">
+    <picture>
+      <source
+        media="(orientation: portrait)"
+        type="image/avif"
+        srcset="/static/images/coming-soon/portrait-720x1280.avif 720w, /static/images/coming-soon/portrait-1080x1920.avif 1080w"
+        sizes="(min-width: 75rem) 75rem, 100vw"
+        width="720"
+        height="1280">
+      <source
+        media="(orientation: portrait)"
+        type="image/jpeg"
+        srcset="/static/images/coming-soon/portrait-720x1280.jpg 720w, /static/images/coming-soon/portrait-1080x1920.jpg 1080w"
+        sizes="(min-width: 75rem) 75rem, 100vw"
+        width="720"
+        height="1280">
+      <source
+        type="image/avif"
+        srcset="/static/images/coming-soon/landscape-1920x1080.avif 1920w, /static/images/coming-soon/landscape-2560x1440.avif 2560w"
+        sizes="(min-width: 75rem) 75rem, 100vw"
+        width="1920"
+        height="1080">
+      <img
+        src="/static/images/coming-soon/landscape-1920x1080.jpg"
+        srcset="/static/images/coming-soon/landscape-1920x1080.jpg 1920w, /static/images/coming-soon/landscape-2560x1440.jpg 2560w"
+        sizes="(min-width: 75rem) 75rem, 100vw"
+        width="1920"
+        height="1080"
+        alt="Dogs riding in colorful hot-air balloons above the Sandia Mountains at sunrise."
+        fetchpriority="high">
+    </picture>
+  </div>
+  <div class="banner-overlay wide-content gutterless">
+    <p class="coming-soon-banner">COMING SOON!</p>
+  </div>
 {{end}}
