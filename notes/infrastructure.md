@@ -123,8 +123,6 @@ just prod ps --all
 just prod logs --tail 100
 ```
 
-From outside the droplet, verify that `https://albuquerque.dog/` returns HTTP 200 with `COMING SOON!` and a valid certificate, and that HTTP redirects to HTTPS. Open the public page in a browser to check CSS, the font, and portrait/landscape artwork. Also check that Caddy writes its access log. On the first deployment, verify that container replacement preserves certificate state and access logs.
-
 ### Rolling back
 
 Set `RELEASE_TAG` in `.env.prod` to the previous known-good shared image tag, run `just deploy`, and repeat the public checks. If deployment definitions have changed incompatibly, restore the corresponding `compose.prod.yaml` and `justfile` from that release's source commit as well. No image rebuild or volume removal is needed.
