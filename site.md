@@ -17,25 +17,34 @@ cmd/
   server/             # HTTP server
   worker/             # Background job runner
 internal/
-  generation/         # Image-generation API integration
+  balloon/            # Image-generation API integration
   imageprep/          # Site-specific preparation and metadata
   jobs/               # Durable job state and coordination
   storage/            # SQLite and file storage
   scene/              # Balloon-scene layout and placement geometry
 templates/            # Server-rendered HTML
+  base.html
+  pages/              # page templates, grouped by logical page or route
 public/               # Fixed public assets: CSS, JavaScript, backgrounds
+  images/             # Browser-ready site images, grouped by purpose or feature
+  css/                # Shared and page- or feature-specific stylesheets
+  js/
+  fonts/
 testdata/             # Sample inputs for automated tests
+assets/               # Unprocessed source files
+  images/             # Source material, grouped by purpose or feature
+caddy/                # Caddy configuration files
+notes/                # Specs, design documents, and implementation plans
+data/                 # Local runtime data for development; not committed to Git
+  abqdog.sqlite
+  uploads/            # Original uploaded photos
+  generated/          # Model outputs and intermediate image processing
+  media/              # Browser-ready images intended for publication
+    balloons/
+    dogs/
 ```
 
 (Package names may change.)
-
-Template and fixed-asset organization:
-
-- `templates/`: shared page layouts.
-- `templates/pages/`: page templates, grouped by logical page or route.
-- `public/css/`: shared and page- or feature-specific stylesheets.
-- `assets/images/`: site source material, organized by purpose or feature.
-- `public/images/`: browser-ready site images, organized by purpose or feature.
 
 ## Runtime structure
 
