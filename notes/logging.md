@@ -99,6 +99,7 @@ For a future worker, use `service: "worker"` and job-scoped fields. Retain `orig
 - Omit request/response header objects and authenticated user IDs. Preserve only user-agent and sanitized referrer values as separate fields, excluding cookies, credentials, and arbitrary headers. Apply the same JSON privacy filters to Caddy's operational logger so proxy errors do not bypass request filtering.
 - Write JSON access logs to `/var/log/caddy/access.log`. Caddy handles log rotation, configured in `caddy/Caddyfile.prod`.
 - `compose.prod.yaml` persists `/var/log/caddy` in a private host directory owned by the shared production UID/GID `10001:10001`. Operational logs remain on stderr and use Docker's bounded `local` logging driver; access-file rotation remains Caddy's responsibility.
+- Run `just access-logs` from the checkout to tail Caddy's access logs, filtering out some noisy probing junk requests. Ctrl-C stops following.
 
 ## References
 

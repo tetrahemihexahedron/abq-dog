@@ -156,6 +156,24 @@ prod +args:
     @env -u RELEASE_TAG -u PROD_LOG_DIR docker compose --project-name abq-dog-prod \
         --file compose.prod.yaml --env-file .env.prod "$@"
 
+# Follow the droplet's access log, hiding 404 responses to .env probes.
+[group('prod')]
+access-logs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unset PROD_LOG_DIR
+    source ./.env.prod
+    : "${PROD_LOG_DIR:?Set PROD_LOG_DIR in .env.prod}"
+    sudo tail -n 100 -F -- "$PROD_LOG_DIR/access.log" |
+        jq -c --unbuffered '
+            select(
+                (
+                    (.status == 404) and
+                    ((.request.uri // "") | test("(^|/)\\.env([./]|$)"; "i"))
+                ) | not
+            )
+        '
+
 # Pull the selected release, then start it and wait for healthy services.
 [group('prod')]
 deploy:
