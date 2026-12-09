@@ -50,6 +50,19 @@ Note that later 'wide' and 'narrow' in the names of the public variants were cha
 - The background can often tolerate lower resolution or more compression than the foreground dogs and baskets. Test the combined scene, rather than judging each layer only at full-size magnification. Large smooth skies still need care to avoid banding.
 - Prefer opaque AVIF/JPEG variants for an opaque background. Preserve transparency in cutouts: compare lossless WebP with PNG, checking edges against the actual scene for halos. AVIF also supports transparency, but JPEG is not a suitable fallback for a transparent asset.
 
+### Balloon cutouts
+
+Preserve source files and make prepared copies. Use PNG cutouts with real transparency and consistent color handling, such as sRGB. Trim excessive transparent margins with a small safety margin, preserving aspect ratio, ropes, fur, and other fine detail. Bounds measurement must not alter the alpha channel.
+
+Scale by visible subject height, including canopy, passenger, and basket. A large transparent canvas does not imply sufficient subject resolution: native visible height should cover displayed CSS visible height multiplied by device pixel ratio.
+
+Prepare multiple delivery resolutions and formats, such as PNG, WebP, and AVIF with transparency, for the intended display sizes before deployment. Variants used as interchangeable responsive sources must preserve the same framing and canvas aspect ratio so source switching does not change placement. Measure metadata again for every cropped, resized, or otherwise changed variant.
+
+#### Background removal
+
+When evaluating background removal software, inspect edges against blue, light, and dark backgrounds for halos, stray pixels, and clipped details.
+
+
 ## References
 
 - [AVIF browser support](https://caniuse.com/avif)
