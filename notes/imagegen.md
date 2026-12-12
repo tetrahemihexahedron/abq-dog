@@ -37,6 +37,12 @@ A good prompt will be supplied, based on successful experiments when prototyping
 
 Re-check [Interactions documentation](https://ai.google.dev/api/interactions-api) and model availability during Go integration.
 
+### Reference-photo sizing
+
+Reference preparation belongs to [`images`](images.md). Check the selected model's current format and request-size limits when choosing the preparation policy. Base64 adds roughly one-third to the encoded photo's byte size; output settings such as `1K` do not specify reference-photo dimensions. Smaller uploads do not necessarily mean lower provider charges.
+
+The generation prototype sent existing reference files unchanged, without its own metadata-removal or resizing stage. Recorded Gemini attempts used **22 distinct JPEG references**, with longest edges of **1,500–2,295 pixels**, **1.33–3.53 megapixels**, and encoded sizes of **110,130–794,640 bytes**. Most had a 1,536-pixel longest edge. These observations do not establish an optimal input size or demonstrate a quality benefit from the proposed preparation policy.
+
 ## Draft Go public API
 
 The following is an API outline, not implementation code. It is a draft and not prescriptive. It uses the standard `context`, `encoding/json`, `net/http`, and `time` packages.

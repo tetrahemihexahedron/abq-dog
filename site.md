@@ -17,8 +17,8 @@ cmd/
   server/             # HTTP server
   worker/             # Background job runner
 internal/
-  balloon/            # Image-generation API integration
-  imageprep/          # Site-specific preparation and metadata
+  imagegen/           # Image-generation API integration
+  images/             # Site-specific preparation and metadata
   jobs/               # Durable job state and coordination
   storage/            # SQLite and file storage
   scene/              # Balloon-scene layout and placement geometry
@@ -84,3 +84,5 @@ Keep runtime data outside the source/static-asset tree:
 - `data/media/`: files deliberately published under `/media/`.
 
 SQLite stores image metadata; image bytes remain in files. Mount only `public/` and `data/media/` into Caddy, read-only. Persistent data must survive container replacement and be backed up together.
+
+Publish only completed files, without replacing an existing destination even under concurrent writes; the normalization prototype used a same-filesystem hard link for this no-replace step.

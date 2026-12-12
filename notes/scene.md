@@ -123,6 +123,8 @@ Landscape and portrait presets will be supplied, each scaled proportionally to t
 
 Prepared backgrounds must match their frames' aspect ratios. Background and cutouts share the same reference coordinates: preserve their framing and scale together without stretching or independently cropping the background.
 
+Choose delivery dimensions after the scene region is defined. Backgrounds can often tolerate lower resolution or more compression than foreground dogs and baskets; test the combined scene, including smooth skies for banding, rather than judging each layer only at full-size magnification.
+
 Choose the breakpoint visually where the landscape layout loses useful foreground readability or spacing. Within each layout, scale positions and sizes together; independent minimum-size clamps can introduce overlap. Cap and center the scene on very wide pages, and allow normal vertical scrolling on short screens.
 
 ### Pairing placements and building the view
@@ -147,3 +149,5 @@ Give the scene a local stacking context with `isolation: isolate`. Keep the deco
 Use numeric view fields and normal Go `html/template` escaping, with application-controlled background URLs. Do not mark arbitrary CSS strings as trusted. Provide descriptive asset-level alt text, keep the background decorative, and hide occurrences absent from the active layout with `display: none`. Hidden images leave the accessibility tree but may still download.
 
 Use the reference variant's path for the fallback `src`. Presentation can provide `srcset` and `sizes` for resolution choices and a `<picture>` wrapper for format alternatives, retaining one `<img>` per occurrence. Responsive image delivery is separate from responsive composition.
+
+Choose cutout resolutions by visible subject height, including canopy, passenger, and basket: native visible height should cover displayed CSS visible height multiplied by device pixel ratio. A large transparent canvas or an upscaled derivative does not establish sufficient native detail. See [images.md](images.md) for derivative preparation; presentation chooses source sizes and formats.
