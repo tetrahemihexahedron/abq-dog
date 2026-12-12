@@ -58,6 +58,18 @@ Web and worker containers share the database and required files through persiste
 
 Generation and preparation run in the worker rather than during the original HTTP request.
 
+## Balloon image generation
+
+The application coordinates three internal packages related to generating the hot-air balloon images:
+
+- **`imagegen`:** read a prepared reference photo, make a Gemini request, validate the response structure, decode the bounded base64 image payload, and return encoded image bytes plus API metadata. It does not establish that the returned bytes form a valid image file, transform images, or write output files or database records.
+- **`images`:** inspect and validate actual image encoding against declared MIME type, enforce byte/dimension/decoded-pixel limits, and calculate dimensions and content hashes. Reuse this code for uploaded photos and generated images with appropriate policies for each. Explicit transformations prepare reference photos, remove backgrounds, and normalize cutouts. This package knows image formats and processing tools, not Gemini's response schema or permanent storage policy.
+- **`storage`:** assign storage keys and permanent paths, safely persist accepted images, register asset and attempt metadata in SQLite, and manage retention, cleanup, and file/database reconciliation. It does not make generation calls or implement image transformations.
+
+The caller passes bytes or local paths between stages and maps returned metadata into application records. `imagegen` and `images` do not import each other or `storage`. Application HTTP handlers and job queues sit outside all three packages.
+
+`images` may create working files at caller-specified paths; this is distinct from choosing permanent asset locations or registering assets. Transformations must not overwrite inputs, silently retry, or write mandatory manifests. Neither generation nor processing persists its own database records. The caller retains available metadata and completed outputs when a later stage fails, without silently repeating a paid generation call.
+
 ## Jobs and persistence
 
 Jobs will be recorded in a durable SQLite table.
