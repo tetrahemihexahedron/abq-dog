@@ -78,7 +78,7 @@ Generation and preparation will be separate stages. Successful model output shou
 
 Keep runtime data outside the source/static-asset tree:
 
-- `data/site.sqlite`: application metadata and jobs.
+- `data/abqdog.sqlite`: application metadata and jobs.
 - `data/uploads/`: private original submissions.
 - `data/generated/`: private model outputs and working files.
 - `data/media/`: files deliberately published under `/media/`.
