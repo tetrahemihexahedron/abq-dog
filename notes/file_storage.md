@@ -68,7 +68,7 @@ Ordinary `os.Rename` can overwrite an existing file; an existence check followed
 
 **Anything under `media/` is directly public through Caddy, even if the application does not yet list it.** Only approved submissions may be published. Finish and validate delivery variants privately before exposing them. Per-file finalization is sufficient initially; it does not make an entire multi-file set appear atomically.
 
-Initially publish each variant once. A retry can reuse verified completed files rather than accidentally overwrite them. Intentional replacement of published bytes and its caching policy remain to be decided; a processing retry does not need a new photo/balloon ID. File/record commit ordering and recovery are covered in [database.md](database.md#filedatabase-coordination).
+Initially publish each variant once. A retry can reuse verified completed files rather than accidentally overwrite them. Intentional replacement of published bytes and its caching policy remain to be decided; see [browser_caching.md](browser_caching.md) for the current policy and options. A processing retry does not need a new photo/balloon ID. File/record commit ordering and recovery are covered in [database.md](database.md#filedatabase-coordination).
 
 ## Retention, cleanup, and backups
 
