@@ -46,6 +46,34 @@ Build the file URI and query parameters with `net/url`, using an absolute path a
 
 `sql.Open` does not establish a connection. Follow it with a bounded `PingContext`, verify the effective PRAGMAs and migration version, and fail startup on errors or unexpected settings. Close the handle if initialization fails. During normal shutdown, stop database users before closing it.
 
+## Application records
+
+Use two main application record types, with application SQL in `internal/storage`:
+
+- **Submissions:** submitted information, photo ID, return-link identifier, review/publication state, and current gallery variants. See [submission.md](submission.md) for the form and workflow.
+- **Generations:** one row per intended API call, linked to its submission by a foreign key. One submission can have multiple generations. Allocate its balloon ID and create the row before dispatch, then update the outcome, including failed or interrupted attempts. The same balloon ID identifies the potential image; no additional externally assigned attempt ID or separate balloon table is needed.
+
+Generate random photo and balloon IDs with `crypto/rand` and enforce database uniqueness. The photo ID and submission return-link identifier are distinct from the submission's primary key and from each other; the return-link identifier is also independent of balloon IDs. Repeating local image processing does not create a new generation row or balloon ID.
+
+Store current variants as a small JSON list on the owning submission/generation row, not separate variant records or filesystem sidecars. Lists may differ between submissions. For example:
+
+```json
+[
+  { "file": "w640.jpg", "width": 640, "height": 480 },
+  { "file": "w1280.avif", "width": 1280, "height": 960 }
+]
+```
+
+Filenames are relative to the photo/balloon's media directory. Use a defined Go type and validate filenames/dimensions when writing or loading the list. Balloon variants also retain the canvas/visible-bounds information required by [scene.md](scene.md). Fixed original/reference paths are derived from IDs; no separate file keys or absolute paths need to be stored. Original dimensions or a hash are optional if useful; validation does not require retaining every measurement.
+
+Select generation metadata from the result described in [imagegen.md](imagegen.md): start/finish times, requested/reported models, exact prompt/settings, API outcome, sanitized failure details, provider IDs/status, usage, and billing uncertainty. Track output/publication state separately so a local failure does not erase a successful API outcome. Exact fields can be finalized during implementation; do not store credentials, full HTTP bodies, or duplicate base64 image payloads.
+
+No general asset graph, event log, or local processing-history records are needed. Durable worker jobs are separate coordination state, not a processing-history system.
+
+### File/database coordination
+
+Finalize durable files before committing references to them, and update variant lists/publication state only after required files exist durably. File finalization and SQL commit are not one atomic operation; crashes can leave orphaned files. On definite acceptance failure, remove newly finalized uploads known to be unreferenced. After an uncertain commit, check committed references before deleting anything. Preserve available paid output if recording its completion fails, rather than automatically generating again. See [file_storage.md](file_storage.md) for filesystem operations and [imagegen.md](imagegen.md) for ambiguous API outcomes.
+
 ## Go API and query practices
 
 Keep SQLite infrastructure in **`internal/database`**: opening and configuring `*sql.DB`, validating connection settings, embedding and running migrations, and checking migration versions. This package does not depend on `storage`.

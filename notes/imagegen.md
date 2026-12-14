@@ -61,7 +61,7 @@ type GeneratorConfig struct {
 }
 
 type Request struct {
-    AttemptID string // Required caller-assigned correlation ID
+    BalloonID string // Required caller-assigned ID for the intended balloon.
     PhotoPath string // Caller-validated prepared photo; exact bytes sent to Gemini
     PhotoMIME string // Actual MIME type established by the caller's image validator
     Prompt    string // Exact prompt sent; do not silently rewrite it
@@ -80,7 +80,7 @@ type GeneratedImage struct {
 }
 
 type Generation struct {
-    AttemptID        string
+    BalloonID        string
     Provider         string // "gemini"; provenance, not provider selection
     RequestedModel   string
     ActualModel      string // Empty if Gemini does not report it
@@ -120,13 +120,15 @@ func (e *APIError) Error() string
 func (e *APIError) Unwrap() error
 ```
 
-Note that the package's only filesystem responsibility is reading the reference photo file; passing prepared photo bytes and their MIME type into the package would remove the dependency on the filesystem, if desired in the future.
+`BalloonID` is caller-assigned and retained in the result on success or failure. One intended API call has one generation record and one balloon ID; there is no additional externally assigned attempt identifier. Retain that attempt's prepared reference and generated original under its balloon ID, as described in [file_storage.md](file_storage.md). Local processing retries reuse the saved image without calling `Generate` again.
+
+The package's only filesystem responsibility is reading the reference photo file; passing prepared photo bytes and their MIME type into the package would remove the dependency on the filesystem, if desired in the future.
 
 ### Behavior and boundaries
 
 - `NewGenerator` defaults the endpoint/model to those above and supplies finite HTTP deadlines when no client is provided. Disable redirects without mutating the caller's client, and require a transport that does not retry automatically. Validate configuration locally without making a paid call. Never return `APIKey` in provenance or diagnostics.
 - The model and endpoint are configurable, but this is not a generic provider API. Validate supported configuration explicitly and do not silently fall back to another model. The caller can record the resolved configuration and fixed request settings before the call; no separate provider-description API is needed.
-- `Generate` initializes a result with the caller's attempt ID, exact prompt, start time, requested model, and effective request settings before validating request fields or making a paid call. Read the prepared file once with a finite input-byte limit, hash the bytes read, and send those same bytes without resizing or re-encoding. The caller validates the input image beforehand and supplies its actual MIME type; `imagegen` checks supported MIME values but does not decode the input image. Populate `Source` once reading succeeds; its presence alone does not prove dispatch. Make one generation request and return the decoded payload, not an output file.
+- `Generate` initializes a result with the caller's `BalloonID`, exact prompt, start time, requested model, and effective request settings before validating request fields or making a paid call. Read the prepared file once with a finite input-byte limit, hash the bytes read, and send those same bytes without resizing or re-encoding. The caller validates the input image beforehand and supplies its actual MIME type; `imagegen` checks supported MIME values but does not decode the input image. Populate `Source` once reading succeeds; its presence alone does not prove dispatch. Make one generation request and return the decoded payload, not an output file.
 - Return a non-nil `Generation` on every `Generate` return, including input failures, cancellation, and response failures. Populate all available provenance, timestamps, elapsed duration, and diagnostics alongside the error. A nil `Image` means no complete payload satisfying the API-response checks is available. Do not return partially decoded payloads as successful images. Retain model, IDs, HTTP status, and usage even if response validation or base64 decoding fails. Apply finite limits while reading the HTTP body and decoding the payload, not only after allocating the entire result.
 - `Settings` records effective explicit request settings, including defaults applied by the package, but not unknown server-side defaults. Omit credentials, prompt/photo payloads already represented separately, and echoed base64 data. Native `Usage` is optional; absent usage is not zero usage. Return only sanitized metadata, not full HTTP requests or responses.
 - Record the requested model separately from the actual model reported by Gemini. Do not invent an actual model identifier when only an alias was requested. `Outcome` describes this generation operation: `succeeded` means a valid Gemini response yielded a complete image payload; it does not mean the bytes passed image-file validation or were stored; `unknown` covers an indeterminate remote outcome such as a lost response; explicit cancellation is `canceled`, and other definite failures are `failed`. Later local failure does not erase evidence of a completed API call.

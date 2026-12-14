@@ -12,22 +12,22 @@ Plans and requirements for the balloon scene on the landing page, constructed by
 ## Assets
 
 - Fixed backgrounds: `public/images/backgrounds/`, served at `/static/images/backgrounds/`.
-- Published cutouts: `data/media/balloons/<asset-id>/w<width>.<extension>`, served at `/media/balloons/<asset-id>/w<width>.<extension>`.
+- Published cutouts: `data/media/balloons/<balloon-id>/w<width>.<extension>`, served at `/media/balloons/<balloon-id>/w<width>.<extension>`.
 - Original uploads and intermediate/generated working files remain private, outside the public roots.
 
-All delivery variants of a logical balloon are grouped in its asset directory. The width is the file's actual intrinsic canvas width in pixels, not its visible subject height or intended CSS display size.
+All delivery variants of a balloon are grouped under the same balloon ID used for its generation attempt and private files. See [file_storage.md](file_storage.md) for the file layout. The width is the file's actual intrinsic canvas width in pixels, not its visible subject height or intended CSS display size.
 
 ## Metadata
 
 Resolve each selected balloon to one reference variant for composition and fallback rendering. For each selected balloon, an `Asset` records data retrieved from the database:
 
-- `ID`: the logical balloon's asset ID, shared by all its variants.
+- `ID`: the balloon ID, shared by its generation record, private files, and all delivery variants; not an additional asset identifier.
 - `Path`: the chosen reference variant's path relative to the public-media root, such as `balloons/k7m2x9p4wa/w640.webp`.
 - `Alt`: descriptive, asset-level alt text, independent of placement.
 - `Canvas`: the reference variant's full intrinsic width and height in pixels, including transparent margins.
 - `VisibleBox`: the measured visible bounds within that canvas, as integer `Left`, `Top`, `Width`, and `Height` in intrinsic pixels.
 
-`Path`, `Canvas`, and `VisibleBox` must describe the same reference variant. Variant IDs, formats, content hashes, and alternative delivery sources are not composition inputs; variant selection and URL construction happen outside the scene package.
+`Path`, `Canvas`, and `VisibleBox` must describe the same reference variant. The full variant list, formats, content hashes, and alternative delivery sources are not composition inputs; variant selection and URL construction happen outside the scene package.
 
 Visible bounds are the bounding rectangle of pixels with **alpha > 8** on the 0–255 scale. Coordinates are zero-based intrinsic image pixels; right and bottom edges are exclusive (`left + width`, `top + height`). This rectangle includes transparent gaps within the silhouette and is a conservative spacing aid, not a collision mask.
 

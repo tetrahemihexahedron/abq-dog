@@ -13,7 +13,9 @@ The package provides:
 
 Keep these operations separate, rather than hiding the entire workflow behind one transformation. Separate operations and implementation files within `images` are sufficient initially; a later split into `images` and `imageproc` is warranted only if processing dependencies or maintenance justify it.
 
-The package does not call Gemini, interpret its response schema, choose permanent storage locations, register assets, or implement retention and publication. It also does not choose page layouts, construct URLs, or render HTML/CSS. The application coordinates `images`, `imagegen`, and `storage`; `images` does not import `imagegen` or `storage`. See [site.md](../site.md), [imagegen.md](imagegen.md), and [scene.md](scene.md) for those responsibilities.
+The package does not call Gemini, interpret its response schema, choose permanent storage locations, persist application records, or implement retention and publication. It also does not choose page layouts, construct URLs, or render HTML/CSS. The application coordinates `images`, `imagegen`, and `storage`; `images` does not import `imagegen` or `storage`. See [site.md](../site.md), [imagegen.md](imagegen.md), and [scene.md](scene.md) for those responsibilities.
+
+Returning metadata does not require persisting it. See [database.md](database.md#application-records) for record contents and [file_storage.md](file_storage.md) for file retention.
 
 ## General policies
 
