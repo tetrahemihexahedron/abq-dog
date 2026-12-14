@@ -4,9 +4,7 @@ This repository contains code for a website featuring dogs in Albuquerque, New M
 
 ## Goals
 
-The initial goal is to write sufficient technical specifications to proceed with the development of the planned website, using specs developed while prototyping individual pieces of the site in other repositories.
-
-At that point, we will continue with development of the planned site's code, using the developed specs.
+Continue with the development of the planned site's code, using the specs in the notes directory as guides.
 
 ## Development environment
 
