@@ -19,7 +19,7 @@ The package does not call Gemini, interpret its response schema, choose permanen
 
 ### Inspection and validation
 
-- Validate actual bytes, not a filename extension or declared MIME type alone. Check agreement with a declared MIME type when one is supplied. Different stages use different allowed-format policies.
+- Validate actual bytes, not a filename extension or declared MIME type alone. Determine actual format/MIME independently of the declaration. The caller's policy determines whether a mismatch is an error (generated images) or diagnostic only (uploads, as specified in [submission.md](submission.md)). Different stages use different allowed-format policies.
 - Every policy must bound encoded bytes, dimensions, and decoded pixels. Enforce byte limits while reading, inspect dimensions and check pixel limits before full decode, and bound metadata parsing. Limit concurrent decodes as well as per-image sizes.
 - A readable header or successful inspection does not establish validity. Require successful full decoding; reject unsupported encodings and malformed or incomplete input with useful, sanitized errors.
 - Neither inspection nor validation changes its input. Distinguish encoded dimensions from dimensions after applying orientation. If inspection and validation are separate calls, use the same immutable bytes or open file, not a path whose contents might change between calls. A convenience operation may combine the two.
@@ -35,7 +35,7 @@ The package does not call Gemini, interpret its response schema, choose permanen
 
 ## Uploaded dog images
 
-**Validation:** a suggested initial policy accepts JPEG and PNG. Inspect the actual encoding, orientation, and color-profile metadata, enforce the upload's byte/dimension/pixel limits, and fully decode the file. Supporting a format in an installed tool does not automatically make it an accepted upload format.
+**Validation:** initially accept JPEG only, under the policy in [submission.md](submission.md). Inspect the actual encoding, orientation, and color-profile metadata, enforce the upload's byte/dimension/pixel limits, and fully decode the file. Supporting a format in an installed tool does not automatically make it an accepted upload format.
 
 **Transformations:** acceptance does not alter the uploaded bytes. Prepare separate reference and presentation derivatives using the policies below. Do not resize, strip metadata, or repeatedly recompress the original as part of validation. A validated upload is not automatically ready to send to Gemini or display publicly.
 
