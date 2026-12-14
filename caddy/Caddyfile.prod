@@ -36,6 +36,12 @@ albuquerque.dog {
 
 	header X-Request-ID {http.request.uuid}
 
+	# Revalidate HTML, CSS, and JavaScript unless an explicit policy is already set.
+	header {
+		?Cache-Control no-cache
+		match header Content-Type text/html* text/css* text/javascript* application/javascript*
+	}
+
 	# Strip /static/ before looking up packaged assets in /srv.
 	handle_path /static/* {
 		root * /srv

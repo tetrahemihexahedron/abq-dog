@@ -6,6 +6,7 @@
 	log_skip /healthz
 	log_append request_id {http.request.uuid}
 	header X-Request-ID {http.request.uuid}
+	header Cache-Control no-cache
 
 	# Strip /static/ before looking up files in public/ (mounted at /srv).
 	handle_path /static/* {
