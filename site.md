@@ -90,5 +90,3 @@ Keep runtime data outside the source/static-asset tree:
 SQLite stores image metadata; image bytes remain in files. Mount only `public/` and `data/media/` into Caddy, read-only. Persistent data must survive container replacement and be backed up together.
 
 Publish only completed files, without replacing an existing destination even under concurrent writes; the normalization prototype used a same-filesystem hard link for this no-replace step.
-
-See [file storage notes](notes/file_storage.md) for the proposed directory layout, temporary-file handling, and filesystem policies.
