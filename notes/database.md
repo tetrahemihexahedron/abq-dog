@@ -53,7 +53,7 @@ Use two main application record types, with application SQL in `internal/storage
 - **Submissions:** submitted information, photo ID, return-link identifier, review/publication state, and current gallery variants. See [submission.md](submission.md) for the form and workflow.
 - **Generations:** one row per intended API call, linked to its submission by a foreign key. One submission can have multiple generations. Allocate its balloon ID and create the row before dispatch, then update the outcome, including failed or interrupted attempts. The same balloon ID identifies the potential image; no additional externally assigned attempt ID or separate balloon table is needed.
 
-Generate random photo and balloon IDs with `crypto/rand` and enforce database uniqueness. The photo ID and submission return-link identifier are distinct from the submission's primary key and from each other; the return-link identifier is also independent of balloon IDs. Repeating local image processing does not create a new generation row or balloon ID.
+Generate random photo and balloon IDs with exactly 10 lowercase alphanumeric characters (`a–z`, `0–9`), sampled uniformly using Go's `crypto/rand`, and enforce database uniqueness. The photo ID and submission return-link identifier are distinct from the submission's primary key and from each other; the return-link identifier is also independent of balloon IDs. Repeating local image processing does not create a new generation row or balloon ID.
 
 Store current variants as a small JSON list on the owning submission/generation row, not separate variant records or filesystem sidecars. Lists may differ between submissions. For example:
 
@@ -66,7 +66,11 @@ Store current variants as a small JSON list on the owning submission/generation 
 
 Filenames are relative to the photo/balloon's media directory. Use a defined Go type and validate filenames/dimensions when writing or loading the list. Balloon variants also retain the canvas/visible-bounds information required by [scene.md](scene.md). Fixed original/reference paths are derived from IDs; no separate file keys or absolute paths need to be stored. Original dimensions or a hash are optional if useful; validation does not require retaining every measurement.
 
-Select generation metadata from the result described in [imagegen.md](imagegen.md): start/finish times, requested/reported models, exact prompt/settings, API outcome, sanitized failure details, provider IDs/status, usage, and billing uncertainty. Track output/publication state separately so a local failure does not erase a successful API outcome. Exact fields can be finalized during implementation; do not store credentials, full HTTP bodies, or duplicate base64 image payloads.
+Select generation metadata from the result described in [imagegen.md](imagegen.md): start/finish times, requested/reported models, exact prompt/settings, API outcome, sanitized failure details, provider IDs/status, usage, and billing uncertainty. Track output/publication state separately so a local failure does not erase a successful API outcome. Exact fields can be finalized during implementation; do not store credentials, full HTTP bodies, or duplicate base64 image payloads. Store the balloon's alt text on the generation row.
+
+Use ordinary columns for values likely to be filtered or joined and JSON text for provider-specific settings and usage. The application validates JSON before saving; this schema does not require SQLite JSON functions.
+
+Enable foreign keys on every connection. Store timestamps consistently as UTC RFC 3339 text and duration as integer milliseconds. Empty/unavailable optional values become SQL `NULL`, not fabricated values or empty JSON objects.
 
 No general asset graph, event log, or local processing-history records are needed. Durable worker jobs are separate coordination state, not a processing-history system.
 
