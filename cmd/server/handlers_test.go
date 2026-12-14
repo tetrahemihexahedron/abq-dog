@@ -41,7 +41,7 @@ func TestHome(t *testing.T) {
 				}
 				if tt.method == http.MethodGet {
 					body := response.Body.String()
-					if !strings.Contains(body, "<title>Dogs of Albuquerque</title>") {
+					if !strings.Contains(body, "<title>Dogs of Albuquerque coming soon</title>") {
 						t.Error("response does not contain the rendered site title")
 					}
 					if !strings.Contains(body, "COMING SOON!") {
