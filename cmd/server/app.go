@@ -41,8 +41,9 @@ func (app *application) newServer() *http.Server {
 
 func (app *application) newHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", app.healthcheck)
 	mux.HandleFunc("GET /{$}", app.home)
+	mux.HandleFunc("GET /about", app.about)
+	mux.HandleFunc("GET /healthz", app.healthcheck)
 
 	return handlerWithRequestLogger(app.logger, mux)
 }

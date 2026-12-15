@@ -56,6 +56,54 @@ func TestHome(t *testing.T) {
 	}
 }
 
+func TestAbout(t *testing.T) {
+	var logOutput bytes.Buffer
+	app, err := newApplication(newLogger(&logOutput), os.DirFS("../../templates"))
+	if err != nil {
+		t.Fatalf("initialize application: %v", err)
+	}
+	handler := app.newHandler()
+
+	for _, tt := range []struct {
+		name   string
+		method string
+		path   string
+		status int
+	}{
+		{"get", http.MethodGet, "/about", http.StatusOK},
+		{"head", http.MethodHead, "/about", http.StatusOK},
+		{"post", http.MethodPost, "/about", http.StatusMethodNotAllowed},
+		{"trailing slash", http.MethodGet, "/about/", http.StatusNotFound},
+		{"subpath", http.MethodGet, "/about/other", http.StatusNotFound},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
+
+			if response.Code != tt.status {
+				t.Fatalf("status = %d, want %d", response.Code, tt.status)
+			}
+			if tt.status == http.StatusOK {
+				if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+					t.Errorf("content type = %q, want text/html; charset=utf-8", got)
+				}
+				if tt.method == http.MethodGet {
+					body := response.Body.String()
+					if !strings.Contains(body, `href="/static/css/about.css"`) {
+						t.Error("response does not contain the about page stylesheet")
+					}
+					if !strings.Contains(body, "<h1") {
+						t.Error("response does not contain a page heading")
+					}
+				}
+			}
+		})
+	}
+	if logOutput.Len() != 0 {
+		t.Errorf("unexpected log output: %q", logOutput.String())
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
