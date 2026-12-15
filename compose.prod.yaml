@@ -19,6 +19,8 @@ services:
   app:
     <<: *production
     image: "ghcr.io/tetrahemihexahedron/abq-dog-server:${RELEASE_TAG:?Set RELEASE_TAG}"
+    environment:
+      DATABASE_PATH: /app/data/abqdog.sqlite
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 10s
