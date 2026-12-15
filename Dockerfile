@@ -105,6 +105,7 @@ run --mount=type=cache,target=/go/pkg/mod \
     go mod download
 
 copy cmd/server/ ./cmd/server/
+copy internal/ ./internal/
 run --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go build -trimpath -o /out/server ./cmd/server

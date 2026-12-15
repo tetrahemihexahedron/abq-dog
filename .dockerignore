@@ -5,6 +5,8 @@
 !go.sum
 !cmd/
 !cmd/**
+!internal/
+!internal/**
 !templates/
 !templates/**
 !public/
