@@ -18,7 +18,7 @@ type application struct {
 func newApplication(cfg config, logger *slog.Logger, templateFiles fs.FS) (*application, error) {
 	templates, err := loadTemplates(templateFiles)
 	if err != nil {
-		return nil, fmt.Errorf("load templates: %w", err)
+		return nil, fmt.Errorf("loading templates: %w", err)
 	}
 
 	return &application{

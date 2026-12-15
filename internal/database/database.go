@@ -28,7 +28,7 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	uri := url.URL{Scheme: "file", Path: path, RawQuery: options.Encode()}
 	db, err := sql.Open("sqlite", uri.String())
 	if err != nil {
-		return nil, fmt.Errorf("open SQLite database: %w", err)
+		return nil, fmt.Errorf("opening SQLite database: %w", err)
 	}
 
 	db.SetMaxOpenConns(1)
@@ -37,7 +37,7 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
-		return nil, fmt.Errorf("ping SQLite database: %w", errors.Join(err, db.Close()))
+		return nil, fmt.Errorf("pinging SQLite database: %w", errors.Join(err, db.Close()))
 	}
 
 	return db, nil

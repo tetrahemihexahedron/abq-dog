@@ -62,7 +62,7 @@ func TestRequestLogger(t *testing.T) {
 
 			var entry map[string]any
 			if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-				t.Fatalf("decode log entry: %v", err)
+				t.Fatalf("decoding log entry: %v", err)
 			}
 			if got := entry["request_id"]; got != id {
 				t.Errorf("logged request_id = %v, want %q", got, id)
@@ -106,7 +106,7 @@ func TestRequestLoggerScope(t *testing.T) {
 
 		var entry map[string]any
 		if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-			t.Fatalf("decode request log entry: %v", err)
+			t.Fatalf("decoding request log entry: %v", err)
 		}
 		if got := entry["request_id"]; got != id {
 			t.Errorf("logged request_id = %v, want %q", got, id)
@@ -126,7 +126,7 @@ func TestRequestLoggerScope(t *testing.T) {
 	logger.Info("process event")
 	var entry map[string]any
 	if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-		t.Fatalf("decode process log entry: %v", err)
+		t.Fatalf("decoding process log entry: %v", err)
 	}
 	for _, key := range []string{"request_id", "method", "path"} {
 		if value, ok := entry[key]; ok {

@@ -21,7 +21,7 @@ func TestLoadTemplates(t *testing.T) {
 
 	templates, err := loadTemplates(files)
 	if err != nil {
-		t.Fatalf("load templates: %v", err)
+		t.Fatalf("loading templates: %v", err)
 	}
 
 	// Rendering from the cache must not need the source files.
@@ -43,7 +43,7 @@ func TestLoadTemplates(t *testing.T) {
 
 			var output bytes.Buffer
 			if err := page.ExecuteTemplate(&output, "base.html", "dogs & balloons"); err != nil {
-				t.Fatalf("render cached template: %v", err)
+				t.Fatalf("rendering cached template: %v", err)
 			}
 			if got := output.String(); got != want {
 				t.Errorf("rendered template = %q, want %q", got, want)

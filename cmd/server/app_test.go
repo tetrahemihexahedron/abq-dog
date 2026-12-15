@@ -33,7 +33,7 @@ func TestNewServer(t *testing.T) {
 
 	var entry map[string]any
 	if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-		t.Fatalf("decode server error from application log: %v", err)
+		t.Fatalf("decoding server error from application log: %v", err)
 	}
 	if got := entry["level"]; got != "ERROR" {
 		t.Errorf("server error level = %v, want ERROR", got)

@@ -47,7 +47,7 @@ func TestLoadConfig(t *testing.T) {
 
 			cfg, err := loadConfig()
 			if err != nil {
-				t.Fatalf("load config: %v", err)
+				t.Fatalf("loading config: %v", err)
 			}
 			if cfg.databasePath != tt.want {
 				t.Errorf("database path = %q, want %q", cfg.databasePath, tt.want)

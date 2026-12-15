@@ -25,7 +25,7 @@ func TestNewLogger(t *testing.T) {
 
 	var entry map[string]any
 	if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-		t.Fatalf("decode log entry: %v", err)
+		t.Fatalf("decoding log entry: %v", err)
 	}
 	if got := entry["service"]; got != "server" {
 		t.Errorf("service = %v, want server", got)
@@ -188,7 +188,7 @@ func startTestServer(t *testing.T, server *http.Server, shutdownTimeout time.Dur
 	select {
 	case address = <-addresses:
 	case err := <-done:
-		t.Fatalf("server failed to start: %v", err)
+		t.Fatalf("starting server: %v", err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for server to start")
 	}

@@ -13,7 +13,7 @@ func TestHome(t *testing.T) {
 	var logOutput bytes.Buffer
 	app, err := newApplication(config{}, newLogger(&logOutput), os.DirFS("../../templates"))
 	if err != nil {
-		t.Fatalf("initialize application: %v", err)
+		t.Fatalf("initializing application: %v", err)
 	}
 	handler := app.newHandler()
 
@@ -60,7 +60,7 @@ func TestAbout(t *testing.T) {
 	var logOutput bytes.Buffer
 	app, err := newApplication(config{}, newLogger(&logOutput), os.DirFS("../../templates"))
 	if err != nil {
-		t.Fatalf("initialize application: %v", err)
+		t.Fatalf("initializing application: %v", err)
 	}
 	handler := app.newHandler()
 

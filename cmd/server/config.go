@@ -19,7 +19,7 @@ func loadConfig() (config, error) {
 
 	databasePath, err := filepath.Abs(databasePath)
 	if err != nil {
-		return config{}, fmt.Errorf("resolve database path: %w", err)
+		return config{}, fmt.Errorf("resolving database path: %w", err)
 	}
 
 	return config{databasePath: databasePath}, nil

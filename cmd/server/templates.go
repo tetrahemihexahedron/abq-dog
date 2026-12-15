@@ -10,7 +10,7 @@ import (
 func loadTemplates(files fs.FS) (map[string]*template.Template, error) {
 	base, err := template.ParseFS(files, "base.html")
 	if err != nil {
-		return nil, fmt.Errorf("parse base template: %w", err)
+		return nil, fmt.Errorf("parsing base template: %w", err)
 	}
 
 	cache := make(map[string]*template.Template)
@@ -25,18 +25,18 @@ func loadTemplates(files fs.FS) (map[string]*template.Template, error) {
 		// Keep each page's block definitions independent.
 		page, err := base.Clone()
 		if err != nil {
-			return fmt.Errorf("clone base template for %q: %w", name, err)
+			return fmt.Errorf("cloning base template for %q: %w", name, err)
 		}
 		page, err = page.ParseFS(files, name)
 		if err != nil {
-			return fmt.Errorf("parse page template %q: %w", name, err)
+			return fmt.Errorf("parsing page template %q: %w", name, err)
 		}
 
 		cache[strings.TrimPrefix(name, "pages/")] = page
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("load page templates: %w", err)
+		return nil, fmt.Errorf("loading page templates: %w", err)
 	}
 
 	return cache, nil

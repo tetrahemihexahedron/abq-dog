@@ -43,11 +43,13 @@ Pin the versions of software with build arguments or use Debian stable packages.
 
 Use lowercase Dockerfile instructions.
 
-### Go tests
+### Go
+
+Use "-ing" verbs for operation context in returned error messages, for example `loading configuration: %w`. When logging an error, state what failed, like "Go server failed".
 
 Keep tests alongside the code they exercise.
 
-Full coverage is **not** a goal. Do not test internal implementation details or unlikely edge cases, and strive to make the tests robust to superficial changes. Temporary placeholder code does not need tests.
+Full test coverage is **not** a goal. Do not test internal implementation details or unlikely edge cases, and strive to make the tests robust to superficial changes. Temporary placeholder code does not need tests.
 
 Include `go test -race ./...` in regular Go checks.
 

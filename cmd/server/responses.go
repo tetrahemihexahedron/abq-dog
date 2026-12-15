@@ -16,7 +16,7 @@ func (app *application) render(w http.ResponseWriter, r *http.Request, status in
 	// Finish rendering before committing the response, so errors cannot send a partial page.
 	var output bytes.Buffer
 	if err := page.ExecuteTemplate(&output, "base.html", data); err != nil {
-		app.serverError(w, r, fmt.Errorf("render template %q: %w", name, err))
+		app.serverError(w, r, fmt.Errorf("rendering template %q: %w", name, err))
 		return
 	}
 

@@ -26,21 +26,21 @@ func main() {
 func run(ctx context.Context, logger *slog.Logger) (err error) {
 	cfg, err := loadConfig()
 	if err != nil {
-		return fmt.Errorf("load configuration: %w", err)
+		return fmt.Errorf("loading configuration: %w", err)
 	}
 
 	app, err := newApplication(cfg, logger, os.DirFS("templates"))
 	if err != nil {
-		return fmt.Errorf("initialize application: %w", err)
+		return fmt.Errorf("initializing application: %w", err)
 	}
 
 	db, err := database.Open(ctx, cfg.databasePath)
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		return fmt.Errorf("opening database: %w", err)
 	}
 	defer func() {
 		if closeErr := db.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close database: %w", closeErr))
+			err = errors.Join(err, fmt.Errorf("closing database: %w", closeErr))
 		}
 	}()
 
@@ -64,7 +64,7 @@ func serve(ctx context.Context, server *http.Server, logger *slog.Logger, shutdo
 		err := server.Shutdown(shutdownCtx)
 		if err != nil {
 			// Shutdown leaves active connections open when its deadline expires.
-			err = fmt.Errorf("shut down HTTP server: %w", errors.Join(err, server.Close()))
+			err = fmt.Errorf("shutting down HTTP server: %w", errors.Join(err, server.Close()))
 		}
 		shutdownErrors <- err
 	}()
@@ -76,7 +76,7 @@ func serve(ctx context.Context, server *http.Server, logger *slog.Logger, shutdo
 	shutdownErr := <-shutdownErrors
 
 	if !errors.Is(serverErr, http.ErrServerClosed) {
-		return errors.Join(fmt.Errorf("serve HTTP: %w", serverErr), shutdownErr)
+		return errors.Join(fmt.Errorf("serving HTTP: %w", serverErr), shutdownErr)
 	}
 	if shutdownErr != nil {
 		return shutdownErr

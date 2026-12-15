@@ -78,7 +78,7 @@ func TestRenderErrors(t *testing.T) {
 
 			var entry map[string]any
 			if err := json.Unmarshal(logOutput.Bytes(), &entry); err != nil {
-				t.Fatalf("decode error log: %v", err)
+				t.Fatalf("decoding error log: %v", err)
 			}
 			if got := entry["level"]; got != "ERROR" {
 				t.Errorf("log level = %v, want ERROR", got)
