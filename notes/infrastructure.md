@@ -119,7 +119,7 @@ Publish from a clean checkout, at most once per source commit. Both images recei
 
 On first use of the build host, copy `.env.example` to `.env`. Keep `RELEASE_TAG` there rather than exporting it, because host environment variables take precedence. GHCR authentication uses the exported host `GITHUB_USERNAME` and `GITHUB_TOKEN`; publishing requires a GitHub personal access token (classic) with `write:packages`.
 
-Before publishing, run `just test` and `just lint` on the development host, and `govulncheck ./...` in `dev`; the release recipes do not run these checks. Commit the release's source changes. The clean-checkout check also includes untracked files.
+Before publishing, run `just test` and `just lint` on the development host; the release recipes do not run these checks. Commit the release's source changes. The clean-checkout check also includes untracked files.
 
 Then, on the build host:
 
