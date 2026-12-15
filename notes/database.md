@@ -12,7 +12,7 @@ No ORM, SQL generator, or general repository framework is needed initially.
 
 ## Location and access
 
-Use **`data/abqdog.sqlite`** in development, outside the public asset roots and ignored by Git. Accept a database path in runtime configuration; use an explicit absolute path in production and resolve relative development paths once at startup.
+Configure the database file with **`DATABASE_PATH`**; the executable rejects an unset or empty value. Development Compose supplies **`data/abqdog.sqlite`** by default, outside the public asset roots and ignored by Git. Resolve relative paths once at startup; production Compose sets an explicit absolute path.
 
 In production, use **`/app/data/abqdog.sqlite`** in both Go containers, with the host's persistent data directory mounted at `/app/data`. See [infrastructure.md](infrastructure.md) for the planned `PROD_DATA_DIR` mount and shared production identity.
 

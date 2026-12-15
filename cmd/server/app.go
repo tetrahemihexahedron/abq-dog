@@ -10,17 +10,19 @@ import (
 )
 
 type application struct {
+	config    config
 	logger    *slog.Logger
 	templates map[string]*template.Template
 }
 
-func newApplication(logger *slog.Logger, templateFiles fs.FS) (*application, error) {
+func newApplication(cfg config, logger *slog.Logger, templateFiles fs.FS) (*application, error) {
 	templates, err := loadTemplates(templateFiles)
 	if err != nil {
 		return nil, fmt.Errorf("load templates: %w", err)
 	}
 
 	return &application{
+		config:    cfg,
 		logger:    logger,
 		templates: templates,
 	}, nil
