@@ -51,11 +51,12 @@ pi:
 test:
     docker compose exec dev go test -race ./...
 
-# Run Go vet and Staticcheck in the development container.
+# Run Go vet, Staticcheck, and govulncheck in the development container.
 [group('dev')]
 lint:
     docker compose exec dev go vet ./...
     docker compose exec dev staticcheck ./...
+    docker compose exec dev govulncheck ./...
 
 # Load changes to caddy/Caddyfile without restarting Caddy.
 [group('dev')]
