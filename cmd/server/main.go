@@ -11,27 +11,40 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"albuquerque.dog/internal/database"
 )
 
 func main() {
 	logger := newLogger(os.Stderr)
+	if err := run(context.Background(), logger); err != nil {
+		logger.Error("Go server failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, logger *slog.Logger) (err error) {
 	cfg, err := loadConfig()
 	if err != nil {
-		logger.Error("Configuration failed", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("load configuration: %w", err)
 	}
 
 	app, err := newApplication(cfg, logger, os.DirFS("templates"))
 	if err != nil {
-		logger.Error("Application initialization failed", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("initialize application: %w", err)
 	}
 
-	server := app.newServer()
-	if err := serve(context.Background(), server, logger, 5*time.Second); err != nil {
-		logger.Error("Go server failed", "error", err)
-		os.Exit(1)
+	db, err := database.Open(ctx, cfg.databasePath)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
 	}
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close database: %w", closeErr))
+		}
+	}()
+
+	return serve(ctx, app.newServer(), logger, 5*time.Second)
 }
 
 func serve(ctx context.Context, server *http.Server, logger *slog.Logger, shutdownTimeout time.Duration) error {
