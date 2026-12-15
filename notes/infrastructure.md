@@ -6,23 +6,56 @@ The container definitions live in [`Dockerfile`](../Dockerfile), [`compose.yaml`
 
 `dev` is the workspace for Pi, shells, and code checks. Go runs separately under Air in `app`, with Caddy providing the frontend. The development `worker` is still an idle placeholder. Run Docker, Compose, and Just on the host; do not start a second Go server in `dev`.
 
-### First use
+### Git worktrees
 
-On Linux, set `DEV_UID` and `DEV_GID` to match host ownership.
+To develop in parallel Git worktrees, use a shared parent directory containing the main checkout and its worktrees, for example:
 
-Pi state lives outside the checkout, by default under `$HOME/pi-data/abq-dog`; set an absolute `PI_DATA_DIR` to override it. Prepare the directory before first use:
+```text
+abq-dog-workspace/
+  abq-dog/
+  abq-dog-experimental/
+```
+
+In each checkout, copy `.env.example` to `.env` for local settings.
+
+Set `DEV_WORKSPACE_ROOT` to that parent's absolute physical host path. Compose mounts it at that same path inside `dev`, `app`, and `worker`, so Git's worktree pointers resolve and Go can retain VCS stamping, which Air needs for automatic code rebuilding. Use a dedicated parent directory: each development container can access everything beneath it.
+
+Each running checkout needs a unique Compose project name and host port:
+
+```dotenv
+DEV_WORKSPACE_ROOT=/absolute/path/to/abq-dog-workspace
+COMPOSE_PROJECT_NAME=abq-dog-experimental
+DEV_HTTP_PORT=8889
+```
+
+If `COMPOSE_PROJECT_NAME` is unset, Compose uses the checkout directory's name. Networks and Go cache volumes are project-scoped; `data/` stays checkout-local.
+
+Pi state lives outside the checkout, by default shared under `$HOME/pi-data/abq-dog`; set a different `PI_DATA_DIR` in the checkout if separate state is wanted.
+
+Prepare the directory before first use:
 
 ```sh
 mkdir -p "${PI_DATA_DIR:-$HOME/pi-data/abq-dog}"
 ```
 
-### Development
+Run `just` and development Compose commands from the active checkout's directory. Compose uses the host's `PWD` as the container working directory and preserves the checkout's absolute host path.
+
+Run `docker compose config --quiet` and `just up` in each checkout to validate and start its stack. Use `docker compose exec dev git worktree list` to check Git access, and `just status` or `just test` to inspect or test the stack. Git commands inside `dev` operate on that checkout while sharing the repository's history and refs.
 
 Use `just --list` for the available host workflows.
 
-The frontend is at `http://localhost:8888` on the host and `http://caddy` from `dev`. Go is directly accessible at `http://app:8081/` from `dev`. Playwright CLI is available there for headless browser inspection.
+The frontend is at `http://localhost:${DEV_HTTP_PORT}` on the host. Inside each stack, the frontend can be reached from `dev` at `http://caddy`. Go is accessible from `dev` at `http://app:8081/`. Playwright CLI is available in `dev` for headless browser inspection.
 
-Source and fixed assets are bind-mounted for live development. Air rebuilds Go after relevant edits; a build failure stops the old server but leaves Air watching for corrections. Browser refresh is manual. Caddy can continue serving static assets while Go is unavailable; missing assets return 404 rather than falling through to Go.
+Air rebuilds Go after relevant edits; a build failure stops the old server but leaves Air watching for corrections. Browser refresh is manual. Caddy can continue serving static assets while Go is unavailable; missing assets return 404 rather than falling through to Go.
+
+To create a new worktree on the host:
+
+```sh
+# From the main checkout.
+git worktree add -b about ../abq-dog-about
+cd ../abq-dog-about
+cp .env.example .env
+```
 
 ## Production containers
 

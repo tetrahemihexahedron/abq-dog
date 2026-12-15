@@ -8,7 +8,7 @@ Continue with the development of the planned site's code, using the specs in the
 
 ## Development environment
 
-Pi runs as the non-root `dev` user inside the Compose `dev` container, not on the Docker host. The repository is bind-mounted at `/workspaces/abq-dog`. There is no sudo access.
+Pi runs as the non-root `dev` user inside the Compose `dev` container, not on the Docker host. The checkout retains its absolute host path inside the container, and Compose sets it as the working directory. There is no sudo access.
 
 The development image provides:
 

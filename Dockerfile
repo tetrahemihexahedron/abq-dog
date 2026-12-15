@@ -79,8 +79,7 @@ run groupadd --gid "${DEV_GID}" dev \
         /home/dev/go/pkg/mod \
         /home/dev/.cache/go-build \
         /home/dev/.pi/agent \
-        /workspaces/abq-dog \
-    && chown -R dev:dev /home/dev /workspaces/abq-dog
+    && chown -R dev:dev /home/dev
 
 # Pi uses $HOME/.pi/agent by default; no directory override is needed.
 env HOME=/home/dev \
@@ -89,7 +88,8 @@ env HOME=/home/dev \
     PATH="/home/dev/go/bin:${PATH}" \
     EDITOR=vi
 
-workdir /workspaces/abq-dog
+# Compose sets the working directory to the active checkout's absolute host path.
+workdir /home/dev
 user dev
 
 # Reap child processes and forward signals when running tools in the container.

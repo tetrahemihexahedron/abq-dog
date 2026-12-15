@@ -1,4 +1,4 @@
-# Load local release settings without overriding the host environment.
+# Load local development and release settings without overriding the host environment.
 set dotenv-load
 
 # List the available host-side commands.

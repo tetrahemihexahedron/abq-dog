@@ -6,15 +6,21 @@ x-development: &development
     args:
       DEV_UID: "${DEV_UID:-1001}"
       DEV_GID: "${DEV_GID:-1001}"
+  # Sets the working directory to the host's absolute path in the container
+  working_dir: "${PWD:?Run Compose from the checkout directory}"
   cap_drop:
     - ALL
   security_opt:
     - no-new-privileges:true
   volumes:
-    - &project
+    - &workspace
       type: bind
-      source: .
-      target: /workspaces/abq-dog
+      # DEV_WORKSPACE_ROOT should include the main checkout and all worktrees; preserves
+      # git's paths in the container.
+      source: "${DEV_WORKSPACE_ROOT:-${PWD}}"
+      target: "${DEV_WORKSPACE_ROOT:-${PWD}}"
+      bind:
+        create_host_path: false
     - &go-mod-cache
       type: volume
       source: go-mod-cache
@@ -32,7 +38,7 @@ services:
     # Give Chromium more shared memory than Docker's default.
     shm_size: "1gb"
     volumes:
-      - *project
+      - *workspace
       - *go-mod-cache
       - *go-build-cache
       - type: bind
@@ -65,7 +71,7 @@ services:
       app:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8888:80"
+      - "127.0.0.1:${DEV_HTTP_PORT:-8888}:80"
     volumes:
       - type: bind
         source: ./caddy
