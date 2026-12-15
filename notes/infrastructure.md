@@ -40,7 +40,7 @@ mkdir -p "${PI_DATA_DIR:-$HOME/pi-data/abq-dog}"
 
 Run `just` and development Compose commands from the active checkout's directory. Compose uses the host's `PWD` as the container working directory and preserves the checkout's absolute host path.
 
-Run `docker compose config --quiet` and `just up` in each checkout to validate and start its stack. Use `docker compose exec dev git worktree list` to check Git access, and `just status` or `just test` to inspect or test the stack. Git commands inside `dev` operate on that checkout while sharing the repository's history and refs.
+Run `just up` in each checkout to start its stack. Use `docker compose exec dev git worktree list` to check Git access, and `just status` or `just test` to inspect or test the stack. Git commands inside `dev` operate on that checkout while sharing the repository's history and refs.
 
 Use `just --list` for the available host workflows.
 
