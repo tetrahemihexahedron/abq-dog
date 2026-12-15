@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 arg DEBIAN_RELEASE=trixie
-arg GO_VERSION=1.27.4
+arg GO_VERSION=1.27.5
 arg NODE_VERSION=26.13.0
 arg CADDY_VERSION=2.11.9
 
