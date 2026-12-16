@@ -14,28 +14,13 @@ import (
 // Migration SQL must not contain its own transaction control statements.
 // Run with other database users stopped and a context with a finite deadline.
 func ApplyMigrations(ctx context.Context, db *sql.DB, files fs.FS) error {
-	entries, err := fs.ReadDir(files, ".")
+	names, err := migrationNames(files)
 	if err != nil {
-		return fmt.Errorf("listing migrations: %w", err)
+		return err
 	}
-
-	var names []string
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
-			names = append(names, entry.Name())
-		}
-	}
-	// ReadDir sorts by filename; fixed-width consecutive numbers give numeric order.
-	for i, name := range names {
-		prefix := fmt.Sprintf("%03d_", i+1)
-		if !strings.HasPrefix(name, prefix) {
-			return fmt.Errorf("migration %q must start with %q", name, prefix)
-		}
-	}
-
-	var version int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return fmt.Errorf("reading migration version: %w", err)
+	version, err := readMigrationVersion(ctx, db)
+	if err != nil {
+		return err
 	}
 	if version < 0 || version > len(names) {
 		return fmt.Errorf("database migration version %d is outside the supported range 0..%d", version, len(names))
@@ -53,6 +38,59 @@ func ApplyMigrations(ctx context.Context, db *sql.DB, files fs.FS) error {
 	}
 
 	return nil
+}
+
+// CheckMigrationVersion checks that the database version matches the latest
+// migration in files, using the same file layout as ApplyMigrations.
+// It does not modify the database.
+func CheckMigrationVersion(ctx context.Context, db *sql.DB, files fs.FS) error {
+	names, err := migrationNames(files)
+	if err != nil {
+		return err
+	}
+	version, err := readMigrationVersion(ctx, db)
+	if err != nil {
+		return err
+	}
+
+	expected := len(names)
+	if version < expected {
+		return fmt.Errorf("database migration version %d is older than required version %d; apply pending migrations", version, expected)
+	}
+	if version > expected {
+		return fmt.Errorf("database migration version %d is newer than supported version %d", version, expected)
+	}
+	return nil
+}
+
+func migrationNames(files fs.FS) ([]string, error) {
+	entries, err := fs.ReadDir(files, ".")
+	if err != nil {
+		return nil, fmt.Errorf("listing migrations: %w", err)
+	}
+
+	var names []string
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
+			names = append(names, entry.Name())
+		}
+	}
+	// ReadDir sorts by filename; fixed-width consecutive numbers give numeric order.
+	for i, name := range names {
+		prefix := fmt.Sprintf("%03d_", i+1)
+		if !strings.HasPrefix(name, prefix) {
+			return nil, fmt.Errorf("migration %q must start with %q", name, prefix)
+		}
+	}
+	return names, nil
+}
+
+func readMigrationVersion(ctx context.Context, db *sql.DB) (int, error) {
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return 0, fmt.Errorf("reading migration version: %w", err)
+	}
+	return version, nil
 }
 
 func applyMigration(ctx context.Context, db *sql.DB, version int, script string) error {

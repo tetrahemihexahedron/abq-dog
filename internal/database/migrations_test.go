@@ -3,6 +3,7 @@ package database_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -82,6 +83,35 @@ func TestApplyMigrationsRollback(t *testing.T) {
 	}
 	if count != 0 {
 		t.Error("failed migration left its new table behind")
+	}
+}
+
+func TestCheckMigrationVersion(t *testing.T) {
+	files := fstest.MapFS{
+		"001_create_entries.sql": {Data: []byte("CREATE TABLE entries (id INTEGER PRIMARY KEY);")},
+	}
+	for _, tt := range []struct {
+		name    string
+		version int
+		wantErr bool
+	}{
+		{"matching", 1, false},
+		{"behind", 0, true},
+		{"ahead", 2, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			db := openMigrationTestDatabase(t)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+
+			if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", tt.version)); err != nil {
+				t.Fatalf("setting migration version: %v", err)
+			}
+			err := database.CheckMigrationVersion(ctx, db, files)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("migration version check error = %v, want error = %t", err, tt.wantErr)
+			}
+		})
 	}
 }
 

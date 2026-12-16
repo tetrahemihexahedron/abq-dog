@@ -114,7 +114,7 @@ Before the database is first deployed to production, migrations may be rewritten
 
 Provide an explicit migration mode/subcommand on the server executable. For deployment, stop both Go processes, take a backup, run migrations once from the new release, then start the processes. Brief downtime is acceptable; do not have the web server and worker independently migrate on ordinary startup.
 
-Normal startup must require a migration version matching the executable's embedded migrations, rejecting both pending migrations and a database newer than the executable. An application-image rollback does not undo migrations: restore a compatible backup if needed. Keep migration error reporting clear and leave a failed step unapplied.
+Normal startup must require a migration version matching the executable's embedded migrations, rejecting both pending migrations and a database newer than the executable. Keep this check separate from connection opening so the migration command can open an older database. An application-image rollback does not undo migrations: restore a compatible backup if needed. Keep migration error reporting clear and leave a failed step unapplied.
 
 ## Backups, maintenance, and tests
 
