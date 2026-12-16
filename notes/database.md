@@ -107,7 +107,7 @@ Store migrations alongside the infrastructure code in **`internal/database/migra
 
 Before the database is first deployed to production, migrations may be rewritten, combined, or renumbered. Recreate affected development databases from scratch after rewriting; `user_version` tracks migration numbers, not changes to file contents.
 
-- Use filenames such as **`001_short_description.sql`**: a zero-padded three-digit number followed by a concise snake_case description. Start at `001` and keep a single increasing sequence.
+- Use filenames such as **`001_short_description.sql`**: a zero-padded three-digit number followed by a concise snake_case description. Start at `001` and number files consecutively.
 - Keep one forward migration per file. From the first production deployment onward, do not edit or renumber applied migrations or reuse their numbers; add another migration for later changes. Automatic down migrations are unnecessary for this project.
 - Use a small SQLite-specific runner over `database/sql`, with **`PRAGMA user_version`** tracking the last applied migration number. A separate migration framework is not needed initially.
 - Apply pending files in numeric order. Run each file and its version update in the **same transaction**, rolling both back on failure. Migration files must not contain their own `BEGIN`/`COMMIT`; keep configuration and maintenance operations that cannot run transactionally outside this sequence.

@@ -1,4 +1,4 @@
-// Package database configures the application's SQLite connections.
+// Package database manages the application's SQLite connections and migrations.
 package database
 
 import (
