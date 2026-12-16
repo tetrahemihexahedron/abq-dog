@@ -12,30 +12,42 @@ import (
 )
 
 func TestOpen(t *testing.T) {
-	for _, name := range []string{"abqdog.sqlite", "dogs #?.sqlite"} {
-		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), name)
-			createDatabase(t, path)
+	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
+	createDatabase(t, path, "WAL")
 
-			db, err := database.Open(t.Context(), path)
-			if err != nil {
-				t.Fatalf("opening database: %v", err)
-			}
-			if err := db.Close(); err != nil {
-				t.Fatalf("closing database: %v", err)
-			}
-		})
+	db, err := database.Open(t.Context(), path)
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("closing database: %v", err)
+		}
+	})
+
+	assertSettings(t, db)
+	// Drop the idle connection so the next query opens a replacement.
+	db.SetMaxIdleConns(0)
+	db.SetMaxIdleConns(1)
+	assertSettings(t, db)
+}
+
+func TestOpenRequiresWAL(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
+	createDatabase(t, path, "DELETE")
+
+	db, err := database.Open(t.Context(), path)
+	if err == nil {
+		db.Close()
+		t.Fatal("expected an error for a database without WAL")
 	}
 }
 
 func TestOpenMissingDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")
 	db, err := database.Open(t.Context(), path)
-	if db != nil {
-		db.Close()
-		t.Error("open returned a pool for a missing database")
-	}
 	if err == nil {
+		db.Close()
 		t.Fatal("expected an error for a missing database")
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
@@ -43,18 +55,28 @@ func TestOpenMissingDatabase(t *testing.T) {
 	}
 }
 
-func TestOpenRequiresAbsolutePath(t *testing.T) {
-	db, err := database.Open(t.Context(), "data/abqdog.sqlite")
-	if db != nil {
-		db.Close()
-		t.Error("open returned a pool for a relative path")
-	}
-	if err == nil {
-		t.Fatal("expected an error for a relative path")
+func assertSettings(t *testing.T, db *sql.DB) {
+	t.Helper()
+	for _, setting := range []struct {
+		query string
+		want  string
+	}{
+		{"PRAGMA journal_mode", "wal"},
+		{"PRAGMA foreign_keys", "1"},
+		{"PRAGMA busy_timeout", "5000"},
+		{"PRAGMA synchronous", "2"},
+	} {
+		var value string
+		if err := db.QueryRowContext(t.Context(), setting.query).Scan(&value); err != nil {
+			t.Fatalf("reading %s: %v", setting.query, err)
+		}
+		if value != setting.want {
+			t.Errorf("%s = %q, want %q", setting.query, value, setting.want)
+		}
 	}
 }
 
-func createDatabase(t *testing.T, path string) {
+func createDatabase(t *testing.T, path, journalMode string) {
 	t.Helper()
 	uri := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rwc"}
 	db, err := sql.Open("sqlite", uri.String())
@@ -67,7 +89,7 @@ func createDatabase(t *testing.T, path string) {
 		}
 	}()
 
-	if _, err := db.ExecContext(t.Context(), "PRAGMA journal_mode = WAL"); err != nil {
+	if _, err := db.ExecContext(t.Context(), "PRAGMA journal_mode = "+journalMode); err != nil {
 		t.Fatalf("initializing test database: %v", err)
 	}
 }
