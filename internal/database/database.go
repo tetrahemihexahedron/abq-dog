@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -16,12 +17,25 @@ import (
 // Open opens an existing SQLite database at an absolute filesystem path.
 // The caller owns the returned pool and must close it after its users stop.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
+	return open(ctx, path, false)
+}
+
+func open(ctx context.Context, path string, initialize bool) (*sql.DB, error) {
 	if !filepath.IsAbs(path) {
 		return nil, errors.New("database path must be absolute")
 	}
 
+	mode := "rw"
+	if initialize {
+		// To keep SQLite from creating a new db file, with SQLite's default file permissions
+		if err := ensureDatabaseFile(path); err != nil {
+			return nil, err
+		}
+		mode = "rwc"
+	}
+
 	options := url.Values{
-		"mode":    {"rw"},
+		"mode":    {mode},
 		"_pragma": {"foreign_keys(1)", "busy_timeout(5000)", "synchronous(FULL)"},
 		"_txlock": {"immediate"},
 	}
@@ -39,11 +53,28 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err := db.PingContext(startupCtx); err != nil {
 		return nil, fmt.Errorf("pinging SQLite database: %w", errors.Join(err, db.Close()))
 	}
+	if initialize {
+		if _, err := db.ExecContext(startupCtx, "PRAGMA journal_mode = WAL"); err != nil {
+			return nil, fmt.Errorf("initializing WAL mode: %w", errors.Join(err, db.Close()))
+		}
+	}
 	if err := verifySettings(startupCtx, db); err != nil {
 		return nil, fmt.Errorf("checking SQLite settings: %w", errors.Join(err, db.Close()))
 	}
 
 	return db, nil
+}
+
+func ensureDatabaseFile(path string) error {
+	// If the database file doesn't exist, create it with owner-only read/write permissions
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("opening database file: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("closing database file: %w", err)
+	}
+	return nil
 }
 
 func verifySettings(ctx context.Context, db *sql.DB) error {

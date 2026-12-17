@@ -17,16 +17,34 @@ import (
 
 func main() {
 	logger := newLogger(os.Stderr)
-	if err := run(context.Background(), logger); err != nil {
+	if err := run(context.Background(), os.Args[1:], logger); err != nil {
 		logger.Error("Go server failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, logger *slog.Logger) (err error) {
+func run(ctx context.Context, args []string, logger *slog.Logger) (err error) {
+	if len(args) > 1 || (len(args) == 1 && args[0] != "migrate") {
+		return errors.New("usage: server [migrate]")
+	}
+
 	cfg, err := loadConfig()
 	if err != nil {
 		return fmt.Errorf("loading configuration: %w", err)
+	}
+
+	if len(args) == 1 {
+		migrationCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		migrationCtx, cancel := context.WithTimeout(migrationCtx, time.Minute)
+		defer cancel()
+
+		logger.Info("Applying database migrations")
+		if err := database.Migrate(migrationCtx, cfg.databasePath); err != nil {
+			return fmt.Errorf("migrating database: %w", err)
+		}
+		logger.Info("Database migrations applied")
+		return nil
 	}
 
 	app, err := newApplication(cfg, logger, os.DirFS("templates"))

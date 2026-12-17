@@ -9,8 +9,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"albuquerque.dog/internal/database"
 )
 
 func TestNewLogger(t *testing.T) {
@@ -36,6 +39,26 @@ func TestNewLogger(t *testing.T) {
 	if got := entry["msg"]; got != "test message" {
 		t.Errorf("msg = %v, want test message", got)
 	}
+}
+
+func TestMigrateCommand(t *testing.T) {
+	workingDir := t.TempDir()
+	// Migration mode must work without templates or loose SQL files.
+	t.Chdir(workingDir)
+	t.Setenv("DATABASE_PATH", "abqdog.sqlite")
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	if err := run(ctx, []string{"migrate"}, newLogger(io.Discard)); err != nil {
+		t.Fatalf("running migration command: %v", err)
+	}
+
+	// Opening normally verifies that initialization produced a usable WAL database.
+	db, err := database.Open(ctx, filepath.Join(workingDir, "abqdog.sqlite"))
+	if err != nil {
+		t.Fatalf("opening initialized database: %v", err)
+	}
+	defer db.Close()
 }
 
 func TestServeGracefulShutdown(t *testing.T) {

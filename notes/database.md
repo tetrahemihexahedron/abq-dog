@@ -112,7 +112,17 @@ Before the database is first deployed to production, migrations may be rewritten
 - Use a small SQLite-specific runner over `database/sql`, with **`PRAGMA user_version`** tracking the last applied migration number. A separate migration framework is not needed initially.
 - Apply pending files in numeric order. Run each file and its version update in the **same transaction**, rolling both back on failure. Migration files must not contain their own `BEGIN`/`COMMIT`; keep configuration and maintenance operations that cannot run transactionally outside this sequence.
 
-Provide an explicit migration mode/subcommand on the server executable. For deployment, stop both Go processes, take a backup, run migrations once from the new release, then start the processes. Brief downtime is acceptable; do not have the web server and worker independently migrate on ordinary startup.
+Run **`server migrate`** to initialize the database if needed and apply embedded migrations without starting HTTP. It uses `DATABASE_PATH`; the parent directory must already exist. The command has a one-minute deadline.
+
+In development, run on the host:
+
+```sh
+docker compose stop app worker &&
+docker compose exec dev go run ./cmd/server migrate &&
+docker compose up -d app worker
+```
+
+For deployment, stop both Go processes, take a backup, run migrations once from the new release, then start the processes. Brief downtime is acceptable; do not have the web server and worker independently migrate on ordinary startup.
 
 Normal startup must require a migration version matching the executable's embedded migrations, rejecting both pending migrations and a database newer than the executable. Keep this check separate from connection opening so the migration command can open an older database. An application-image rollback does not undo migrations: restore a compatible backup if needed. Keep migration error reporting clear and leave a failed step unapplied.
 
