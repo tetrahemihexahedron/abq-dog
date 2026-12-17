@@ -61,6 +61,8 @@ cp .env.example .env
 
 Production uses `compose.prod.yaml` alone, not as an override of the development configuration. The initial deployment needs only Go and Caddy. Code, templates, and fixed assets come from images; writable runtime state stays outside them.
 
+The Go server mounts the host's `PROD_DATA_DIR` at `/app/data` read-write, while its root filesystem remains read-only. This holds the SQLite database and its sidecars; Caddy does not receive this mount.
+
 Caddy's `/data` and `/config` named volumes survive container replacement, preserving certificates and other state across releases. Keep the Compose project name `abq-dog-prod` stable, because it determines the volume names. Do not remove volumes during deployment or rollback, for example with `just prod down --volumes`. Persistence does not protect against loss of the host.
 
 Keep packaged assets root-owned and grant read/traverse access during the image build, rather than assigning ownership to Caddy.
@@ -93,7 +95,7 @@ For private GHCR images, authenticate as the deployment user with a GitHub perso
 
 Copy [`.env.example`](../.env.example) to the Git-ignored `.env.prod` beside `justfile` for production settings. Host paths should remain absolute and independent of release directories.
 
-The non-login host account `abqdog`, UID/GID `10001:10001`, owns the host bind-mounted runtime directories and is separate from the deployment user. For the initial deployment, the only such directory is Caddy's access-log directory, `/var/log/abq-dog/caddy`, which must exist before starting Caddy. Docker manages Caddy's named volumes separately. To create the account and log directory, assuming the name and UID/GID are unused:
+The non-login host account `abqdog`, UID/GID `10001:10001`, owns the host bind-mounted runtime directories and is separate from the deployment user. Set `PROD_DATA_DIR` and `PROD_LOG_DIR` in `.env.prod`; these host directories must already exist because Compose will not create them. Docker manages Caddy's named volumes separately. To create the account and directories using the `.env.example` paths, assuming the name and UID/GID are unused:
 
 ```sh
 sudo groupadd --gid 10001 abqdog
@@ -109,6 +111,10 @@ sudo useradd \
 sudo install -d -o root -g abqdog -m 0750 /var/log/abq-dog
 
 sudo install -d -o abqdog -g abqdog -m 0700 /var/log/abq-dog/caddy
+
+sudo install -d -o root -g abqdog -m 0750 /srv/abq-dog
+
+sudo install -d -o abqdog -g abqdog -m 0700 /srv/abq-dog/data
 ```
 
 ### Releases
@@ -142,11 +148,22 @@ git pull --ff-only
 
 Set `RELEASE_TAG` in `.env.prod` to a tag successfully published for both images: either `YYYY-MM-DD.N` or `git-<12-character-commit>`. Pulling Git updates the deployment definitions, not the selected image release; keep those definitions compatible with the chosen release. Record the current working tag before replacing it.
 
+Before the first database-enabled deployment, provision the data directory above and initialize the database using the selected release's image:
+
+```sh
+just prod pull &&
+just prod stop app &&
+just prod run --rm --no-deps --pull never app migrate &&
+just deploy
+```
+
+For subsequent releases with no pending migrations:
+
 ```sh
 just deploy
 ```
 
-This pulls both images, then starts production Compose alone and waits up to 120 seconds for healthy services. It does not build images or automatically roll back on failure; a failed healthcheck wait can leave some containers already updated.
+This pulls both images, then starts production Compose alone and waits up to 120 seconds for healthy services. It does not build images, run migrations, or automatically roll back on failure; a failed healthcheck wait can leave some containers already updated. Existing databases need a stopped-app backup before migrations; follow the [database migration procedure](database.md#migrations-storage-naming-and-execution) before deploying schema changes.
 
 Inspect the running images, health, and operational logs with:
 
@@ -169,7 +186,7 @@ Compose probes Go's HTTP responsiveness and Caddy's admin API independently. The
 ## Remaining work and future adjustments
 
 - **Release process**: add a check for published tags before pushing to guard against accidental overwrites.
-- **Application storage:** when persistence or runtime media is implemented, introduce `PROD_DATA_DIR`, for example `/srv/abq-dog/data`. Mount it read-write at `/app/data` in Go and eventually the worker. Mount only its published `media/` subdirectory read-only at `/media` in Caddy; keep private uploads and intermediate files outside it. Set ownership and readable media permissions, and establish coordinated database/file backups and restoration before accepting uploads.
+- **Application storage:** mount the same `PROD_DATA_DIR` in the worker when it exists. When published runtime media is implemented, mount only its `media/` subdirectory read-only at `/media` in Caddy; keep private uploads and intermediate files outside it. Set ownership and readable media permissions, and establish coordinated database/file backups and restoration before accepting uploads.
 - **Worker and native dependencies:** add a production worker target and service when its executable exists, rather than deploying the placeholder. SQLite and image-processing packages may require CGO and shared libraries in the AMD64 build and runtime images. Keep shared versions aligned across environments and heavier processing dependencies confined to the worker when possible.
 - **Server limits:** revisit request read/write limits and shutdown budgets when adding uploads or longer requests. Go's write deadline also includes reading the request body. Keep Go's idle timeout longer than Caddy's upstream keepalive timeout, and Docker's stop grace period longer than Go's shutdown timeout. The current limits are in `cmd/server/app.go` and `cmd/server/main.go`.
 - **Monitoring and recovery:** define off-host backups and restoration for persistent state. The consequences of the site being unavailable are minor to non-existent, so manual monitoring is sufficient for initial deployments. Eventually, add external uptime/TLS-expiry checks, host CPU, memory, and free-disk alerts, and worker backlog/failure alerts.

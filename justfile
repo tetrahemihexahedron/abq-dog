@@ -154,7 +154,7 @@ push-release: ghcr-login build-release
 [group('prod')]
 [positional-arguments]
 prod +args:
-    @env -u RELEASE_TAG -u PROD_LOG_DIR docker compose --project-name abq-dog-prod \
+    @env -u RELEASE_TAG -u PROD_DATA_DIR -u PROD_LOG_DIR docker compose --project-name abq-dog-prod \
         --file compose.prod.yaml --env-file .env.prod "$@"
 
 # Follow the droplet's access log, hiding 404 responses to .env probes.

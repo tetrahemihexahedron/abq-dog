@@ -21,6 +21,12 @@ services:
     image: "ghcr.io/tetrahemihexahedron/abq-dog-server:${RELEASE_TAG:?Set RELEASE_TAG}"
     environment:
       DATABASE_PATH: /app/data/abqdog.sqlite
+    volumes:
+      - type: bind
+        source: "${PROD_DATA_DIR:?Set PROD_DATA_DIR to an absolute host path}"
+        target: /app/data
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 10s

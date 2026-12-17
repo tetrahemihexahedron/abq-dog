@@ -14,7 +14,7 @@ No ORM, SQL generator, or general repository framework is needed initially.
 
 Configure the database file with **`DATABASE_PATH`**; the executable rejects an unset or empty value. Development Compose supplies **`data/abqdog.sqlite`** by default, outside the public asset roots and ignored by Git. Resolve relative paths once at startup; production Compose sets an explicit absolute path.
 
-In production, use **`/app/data/abqdog.sqlite`** in both Go containers, with the host's persistent data directory mounted at `/app/data`. See [infrastructure.md](infrastructure.md) for the planned `PROD_DATA_DIR` mount and shared production identity.
+In production, use **`/app/data/abqdog.sqlite`** in both Go containers, with the host's persistent data directory mounted at `/app/data`. See [infrastructure.md](infrastructure.md) for the `PROD_DATA_DIR` mount and shared production identity.
 
 - Mount the **directory**, not just the database file: SQLite must be able to create adjacent `-wal` and `-shm` files. Both processes need compatible ownership and read/write permissions on the directory and files.
 - Keep the database private and inaccessible through Caddy. Use a local filesystem with reliable SQLite locking, not a network filesystem shared between hosts.
