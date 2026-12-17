@@ -37,6 +37,13 @@ app-logs:
 restart-app:
     docker compose restart app
 
+# Initialize and migrate the development database, restarting app and worker only on success.
+[group('dev')]
+migrate:
+    docker compose stop app worker
+    docker compose exec dev go run ./cmd/server migrate
+    docker compose up -d app worker
+
 # Open Bash in the running development container.
 [group('dev')]
 shell:
