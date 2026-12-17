@@ -4,7 +4,7 @@ tmp_dir = "/tmp/abq-dog"
 [build]
 cmd = "go build -o /tmp/abq-dog/server ./cmd/server"
 entrypoint = ["/tmp/abq-dog/server"]
-include_ext = ["go", "html", "tpl", "tmpl", "json"]
+include_ext = ["go", "html", "tpl", "tmpl", "json", "sql"]
 include_file = ["go.mod", "go.sum"]
 exclude_dir = ["data", "public", "notes", "vendor", "node_modules", "cmd/worker"]
 exclude_regex = ['_test\.go$']

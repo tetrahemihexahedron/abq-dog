@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
@@ -15,9 +16,9 @@ var embeddedMigrations embed.FS
 // The parent directory must already exist. Stop other database users before
 // calling, and supply a context with a finite deadline.
 func Migrate(ctx context.Context, path string) (err error) {
-	files, err := fs.Sub(embeddedMigrations, "migrations")
+	files, err := migrationFiles()
 	if err != nil {
-		return fmt.Errorf("opening embedded migrations: %w", err)
+		return err
 	}
 
 	db, err := open(ctx, path, true)
@@ -30,5 +31,23 @@ func Migrate(ctx context.Context, path string) (err error) {
 		}
 	}()
 
-	return ApplyMigrations(ctx, db, files)
+	return applyMigrations(ctx, db, files)
+}
+
+// CheckSchemaVersion checks that the database version matches the embedded
+// migrations without modifying the database. Supply a context with a finite deadline.
+func CheckSchemaVersion(ctx context.Context, db *sql.DB) error {
+	files, err := migrationFiles()
+	if err != nil {
+		return err
+	}
+	return checkMigrationVersion(ctx, db, files)
+}
+
+func migrationFiles() (fs.FS, error) {
+	files, err := fs.Sub(embeddedMigrations, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("opening embedded migrations: %w", err)
+	}
+	return files, nil
 }

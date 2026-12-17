@@ -47,12 +47,10 @@ func run(ctx context.Context, args []string, logger *slog.Logger) (err error) {
 		return nil
 	}
 
-	app, err := newApplication(cfg, logger, os.DirFS("templates"))
-	if err != nil {
-		return fmt.Errorf("initializing application: %w", err)
-	}
+	startupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 
-	db, err := database.Open(ctx, cfg.databasePath)
+	db, err := database.Open(startupCtx, cfg.databasePath)
 	if err != nil {
 		return fmt.Errorf("opening database: %w", err)
 	}
@@ -61,6 +59,16 @@ func run(ctx context.Context, args []string, logger *slog.Logger) (err error) {
 			err = errors.Join(err, fmt.Errorf("closing database: %w", closeErr))
 		}
 	}()
+
+	if err := database.CheckSchemaVersion(startupCtx, db); err != nil {
+		return fmt.Errorf("checking database schema version: %w", err)
+	}
+	cancel()
+
+	app, err := newApplication(cfg, logger, os.DirFS("templates"))
+	if err != nil {
+		return fmt.Errorf("initializing application: %w", err)
+	}
 
 	return serve(ctx, app.newServer(), logger, 5*time.Second)
 }

@@ -1,4 +1,4 @@
-package database_test
+package database
 
 import (
 	"context"
@@ -8,8 +8,6 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
-
-	"albuquerque.dog/internal/database"
 )
 
 func TestApplyMigrations(t *testing.T) {
@@ -23,7 +21,7 @@ func TestApplyMigrations(t *testing.T) {
 			INSERT INTO entries DEFAULT VALUES;
 		`)},
 	}
-	if err := database.ApplyMigrations(ctx, db, files); err != nil {
+	if err := applyMigrations(ctx, db, files); err != nil {
 		t.Fatalf("applying initial migration: %v", err)
 	}
 	assertMigrationVersion(t, db, 1)
@@ -34,7 +32,7 @@ func TestApplyMigrations(t *testing.T) {
 	`)}
 	for _, phase := range []string{"upgrade", "already current"} {
 		t.Run(phase, func(t *testing.T) {
-			if err := database.ApplyMigrations(ctx, db, files); err != nil {
+			if err := applyMigrations(ctx, db, files); err != nil {
 				t.Fatalf("applying migrations: %v", err)
 			}
 			assertMigrationVersion(t, db, 2)
@@ -66,7 +64,7 @@ func TestApplyMigrationsRollback(t *testing.T) {
 			INSERT INTO missing_table DEFAULT VALUES;
 		`)},
 	}
-	if err := database.ApplyMigrations(ctx, db, files); err == nil {
+	if err := applyMigrations(ctx, db, files); err == nil {
 		t.Fatal("expected a migration failure")
 	}
 	assertMigrationVersion(t, db, 1)
@@ -107,7 +105,7 @@ func TestCheckMigrationVersion(t *testing.T) {
 			if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", tt.version)); err != nil {
 				t.Fatalf("setting migration version: %v", err)
 			}
-			err := database.CheckMigrationVersion(ctx, db, files)
+			err := checkMigrationVersion(ctx, db, files)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("migration version check error = %v, want error = %t", err, tt.wantErr)
 			}
@@ -119,7 +117,7 @@ func openMigrationTestDatabase(t *testing.T) *sql.DB {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
 	createDatabase(t, path, "WAL")
-	db, err := database.Open(t.Context(), path)
+	db, err := Open(t.Context(), path)
 	if err != nil {
 		t.Fatalf("opening test database: %v", err)
 	}

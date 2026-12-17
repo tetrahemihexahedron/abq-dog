@@ -44,7 +44,7 @@ file:///app/data/abqdog.sqlite?mode=rw&_pragma=foreign_keys(1)&_pragma=busy_time
 
 Build the file URI and query parameters with `net/url`, using an absolute path and application-controlled options rather than concatenating arbitrary path text or accepting a raw DSN from a request.
 
-`sql.Open` does not establish a connection. Follow it with a bounded `PingContext`, verify the effective PRAGMAs and migration version, and fail startup on errors or unexpected settings. Close the handle if initialization fails. During normal shutdown, stop database users before closing it.
+`sql.Open` does not establish a connection. Follow it with `PingContext`, verify the effective PRAGMAs and migration version under one five-second startup deadline, and fail startup on errors or unexpected settings. Close the handle if initialization fails. During normal shutdown, stop database users before closing it.
 
 ## Application records
 
@@ -124,7 +124,7 @@ docker compose up -d app worker
 
 For deployment, stop both Go processes, take a backup, run migrations once from the new release, then start the processes. Brief downtime is acceptable; do not have the web server and worker independently migrate on ordinary startup.
 
-Normal startup must require a migration version matching the executable's embedded migrations, rejecting both pending migrations and a database newer than the executable. Keep this check separate from connection opening so the migration command can open an older database. An application-image rollback does not undo migrations: restore a compatible backup if needed. Keep migration error reporting clear and leave a failed step unapplied.
+Normal startup requires a migration version matching the executable's embedded migrations before starting HTTP, rejecting both pending migrations and a database newer than the executable. Keep this check separate from connection opening so the migration command can open an older database. An application-image rollback does not undo migrations: restore a compatible backup if needed. Keep migration error reporting clear and leave a failed step unapplied.
 
 ## Backups, maintenance, and tests
 

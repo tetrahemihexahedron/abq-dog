@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,6 +60,39 @@ func TestMigrateCommand(t *testing.T) {
 		t.Fatalf("opening initialized database: %v", err)
 	}
 	defer db.Close()
+	if err := database.CheckSchemaVersion(ctx, db); err != nil {
+		t.Fatalf("checking initialized database version: %v", err)
+	}
+}
+
+func TestRunRejectsNewerDatabase(t *testing.T) {
+	t.Chdir("../..")
+	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
+	t.Setenv("DATABASE_PATH", path)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	if err := database.Migrate(ctx, path); err != nil {
+		t.Fatalf("initializing database: %v", err)
+	}
+	db, err := database.Open(ctx, path)
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	defer db.Close()
+
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatalf("reading migration version: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", version+1)); err != nil {
+		t.Fatalf("setting newer migration version: %v", err)
+	}
+
+	err = run(ctx, nil, newLogger(io.Discard))
+	if err == nil || !strings.Contains(err.Error(), "newer than supported version") {
+		t.Fatalf("startup error = %v, want rejection of a newer database", err)
+	}
 }
 
 func TestServeGracefulShutdown(t *testing.T) {

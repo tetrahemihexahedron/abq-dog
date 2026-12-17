@@ -8,12 +8,12 @@ import (
 	"strings"
 )
 
-// ApplyMigrations applies pending SQL files to an existing database.
+// applyMigrations applies pending SQL files to an existing database.
 // The filesystem must contain the complete migration history at its root, numbered
 // consecutively as 001_description.sql, 002_description.sql, and so on.
 // Migration SQL must not contain its own transaction control statements.
 // Run with other database users stopped and a context with a finite deadline.
-func ApplyMigrations(ctx context.Context, db *sql.DB, files fs.FS) error {
+func applyMigrations(ctx context.Context, db *sql.DB, files fs.FS) error {
 	names, err := migrationNames(files)
 	if err != nil {
 		return err
@@ -40,10 +40,10 @@ func ApplyMigrations(ctx context.Context, db *sql.DB, files fs.FS) error {
 	return nil
 }
 
-// CheckMigrationVersion checks that the database version matches the latest
-// migration in files, using the same file layout as ApplyMigrations.
+// checkMigrationVersion checks that the database version matches the latest
+// migration in files, using the same file layout as applyMigrations.
 // It does not modify the database.
-func CheckMigrationVersion(ctx context.Context, db *sql.DB, files fs.FS) error {
+func checkMigrationVersion(ctx context.Context, db *sql.DB, files fs.FS) error {
 	names, err := migrationNames(files)
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-package database_test
+package database
 
 import (
 	"database/sql"
@@ -7,15 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"albuquerque.dog/internal/database"
 )
 
 func TestOpen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
 	createDatabase(t, path, "WAL")
 
-	db, err := database.Open(t.Context(), path)
+	db, err := Open(t.Context(), path)
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}
@@ -36,7 +34,7 @@ func TestOpenRequiresWAL(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
 	createDatabase(t, path, "DELETE")
 
-	db, err := database.Open(t.Context(), path)
+	db, err := Open(t.Context(), path)
 	if err == nil {
 		db.Close()
 		t.Fatal("expected an error for a database without WAL")
@@ -45,7 +43,7 @@ func TestOpenRequiresWAL(t *testing.T) {
 
 func TestOpenMissingDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")
-	db, err := database.Open(t.Context(), path)
+	db, err := Open(t.Context(), path)
 	if err == nil {
 		db.Close()
 		t.Fatal("expected an error for a missing database")
