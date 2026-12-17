@@ -36,7 +36,8 @@ assets/               # Unprocessed source files
 caddy/                # Caddy configuration files
 notes/                # Specs, design documents, and implementation plans
 data/                 # Local runtime data for development; not committed to Git
-  abqdog.sqlite
+  database/           # SQLite database and sidecars
+    abqdog.sqlite
   uploads/            # Original uploaded photos
   generated/          # Per-generation reference photos and original model outputs
   media/              # Browser-ready images intended for publication
@@ -81,7 +82,7 @@ Each submission has a photo ID and current gallery variants. Each generation att
 
 Keep runtime data outside the source/static-asset tree:
 
-- `data/abqdog.sqlite`: application metadata and jobs.
+- `data/database/abqdog.sqlite`: application metadata and jobs.
 - `data/uploads/`: private original submissions.
 - `data/generated/`: private per-attempt reference photos and original model outputs.
 - `data/media/`: files deliberately published under `/media/`.

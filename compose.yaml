@@ -9,7 +9,7 @@ x-development: &development
   # Sets the working directory to the host's absolute path in the container
   working_dir: "${PWD:?Run Compose from the checkout directory}"
   environment:
-    DATABASE_PATH: "${DATABASE_PATH:-data/abqdog.sqlite}"
+    DATABASE_PATH: "${DATABASE_PATH:-data/database/abqdog.sqlite}"
   cap_drop:
     - ALL
   security_opt:

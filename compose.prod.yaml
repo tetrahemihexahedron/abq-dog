@@ -20,7 +20,7 @@ services:
     <<: *production
     image: "ghcr.io/tetrahemihexahedron/abq-dog-server:${RELEASE_TAG:?Set RELEASE_TAG}"
     environment:
-      DATABASE_PATH: /app/data/abqdog.sqlite
+      DATABASE_PATH: /app/data/database/abqdog.sqlite
     volumes:
       - type: bind
         source: "${PROD_DATA_DIR:?Set PROD_DATA_DIR to an absolute host path}"

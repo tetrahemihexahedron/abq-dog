@@ -61,7 +61,7 @@ cp .env.example .env
 
 Production uses `compose.prod.yaml` alone, not as an override of the development configuration. The initial deployment needs only Go and Caddy. Code, templates, and fixed assets come from images; writable runtime state stays outside them.
 
-The Go server mounts the host's `PROD_DATA_DIR` at `/app/data` read-write, while its root filesystem remains read-only. This holds the SQLite database and its sidecars; Caddy does not receive this mount.
+The Go server mounts the host's `PROD_DATA_DIR` at `/app/data` read-write, while its root filesystem remains read-only. The SQLite database and its sidecars live in `/app/data/database/`; Caddy does not receive this mount.
 
 Caddy's `/data` and `/config` named volumes survive container replacement, preserving certificates and other state across releases. Keep the Compose project name `abq-dog-prod` stable, because it determines the volume names. Do not remove volumes during deployment or rollback, for example with `just prod down --volumes`. Persistence does not protect against loss of the host.
 
@@ -115,6 +115,8 @@ sudo install -d -o abqdog -g abqdog -m 0700 /var/log/abq-dog/caddy
 sudo install -d -o root -g abqdog -m 0750 /srv/abq-dog
 
 sudo install -d -o abqdog -g abqdog -m 0700 /srv/abq-dog/data
+
+sudo install -d -o abqdog -g abqdog -m 0700 /srv/abq-dog/data/database
 ```
 
 ### Releases
