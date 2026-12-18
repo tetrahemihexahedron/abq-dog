@@ -33,7 +33,7 @@ Do not expose private fields through public queries, templates, JSON, or media m
 
 Use a small, explicit set of rules rather than a restrictive name regex or a generic validation framework:
 
-- Require valid UTF-8. Trim leading and trailing Unicode whitespace; normalize description line endings to LF. Store the normalized values, with an empty string representing an omitted optional field.
+- Require valid UTF-8. Trim leading and trailing Unicode whitespace; normalize description line endings to LF. Store the normalized values; represent an omitted optional field as an empty string in form values and SQL `NULL` in storage.
 - Required fields must remain nonblank after trimming. Reject NUL and other control characters, except line breaks in the description. Single-line fields must not contain embedded line breaks or tabs.
 - Preserve meaningful internal whitespace, capitalization, accents, punctuation, and emoji. Do not restrict names to ASCII letters, require multiple words, or silently truncate long values. Avoid additional Unicode normalization initially.
 - Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters. Bound raw field bytes separately before normalization so whitespace or multibyte input cannot cause unbounded allocation.
