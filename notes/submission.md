@@ -33,9 +33,11 @@ Do not expose private fields through public queries, templates, JSON, or media m
 
 Use a small, explicit set of rules rather than a restrictive name regex or a generic validation framework:
 
-- Require valid UTF-8. Trim leading and trailing Unicode whitespace; normalize description line endings to LF. Store the normalized values; represent an omitted optional field as an empty string in form values and SQL `NULL` in storage.
-- Required fields must remain nonblank after trimming. Reject NUL and other control characters, except line breaks in the description. Single-line fields must not contain embedded line breaks or tabs.
-- Preserve meaningful internal whitespace, capitalization, accents, punctuation, and emoji. Do not restrict names to ASCII letters, require multiple words, or silently truncate long values. Avoid additional Unicode normalization initially.
+- Require valid UTF-8. Trim leading and trailing Unicode whitespace from all fields.
+- Collapse internal runs of Unicode whitespace, including tabs and line breaks, to one ordinary space in dog names, owner names, and neighborhoods. Preserve internal description spacing and paragraphs, normalizing CRLF and CR line endings to LF. Only trim email addresses; do not collapse their internal whitespace.
+- Store the normalized values; represent an omitted optional field as an empty string in form values and SQL `NULL` in storage.
+- Required fields must remain nonblank after normalization. Reject NUL and any remaining control characters, except LF in the description.
+- Preserve capitalization, accents, punctuation, and emoji. Do not restrict names to ASCII letters, require multiple words, or silently truncate long values. Avoid additional Unicode normalization initially.
 - Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters. Bound raw field bytes separately before normalization so whitespace or multibyte input cannot cause unbounded allocation.
 - Treat all visitor text as text, not HTML or Markdown. Render it through `html/template` without conversion to trusted HTML types. SQL values use bound parameters, as described in [database.md](database.md).
 
@@ -143,7 +145,7 @@ func Normalize(details Details) Details
 func Validate(details Details) FieldErrors
 ```
 
-`Normalize` is deterministic and does not truncate or repair invalid input; call `Validate` on its result. Both functions are pure and independent of HTTP, files, database access, and network services. Keep text limits alongside these rules. Do not include a multipart file, storage path, job, or image decoder in `Details`.
+`Normalize` only applies the whitespace rules above, without truncating values; call `Validate` on its result. Both functions are pure and independent of HTTP, files, database access, and network services. Keep text limits alongside these rules. Do not include a multipart file, storage path, job, or image decoder in `Details`.
 
 The server owns form view data and maps expected image errors into the `image` field. Unexpected I/O/tool failures remain operational errors. `internal/images` owns actual image-format/resource checks and returns metadata; `internal/storage` owns staging locations, permanent storage keys, application SQL, and cleanup/reconciliation. The handler maps normalized details and validated image metadata into storage inputs. Neither text validation nor image validation writes application records. Keep request-size/admission limits in server configuration and the upload image policy explicit at the call site.
 
