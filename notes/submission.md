@@ -12,7 +12,7 @@ Collect one dog and one image per submission:
 | --- | --- | --- |
 | Dog's name (`dog_name`) | Yes | Nonblank, single-line text; at most **80 Unicode code points**. |
 | Short description (`description`) | No | Plain text, allowing line breaks; at most **500 Unicode code points**. |
-| Owner's name (`owner_name`) | Yes | Nonblank, single-line text; at most **100 Unicode code points**. Do not require a full legal name. |
+| Owner's name (`owner_name`) | Yes | Nonblank, single-line text; at most **80 Unicode code points**. Do not require a full legal name. |
 | Owner's email (`owner_email`) | Yes | One bare ASCII email address, without a display name or address list; at most **254 encoded bytes**. |
 | Neighborhood (`neighborhood`) | No | Single-line free text; at most **100 Unicode code points**. Ask for an approximate neighborhood, not a street address. |
 | Dog photo (`image`) | Yes | Exactly one nonempty JPEG, successfully validated. |
@@ -38,7 +38,7 @@ Use a small, explicit set of rules rather than a restrictive name regex or a gen
 - Store the normalized values; represent an omitted optional field as an empty string in form values and SQL `NULL` in storage.
 - Required fields must remain nonblank after normalization. Reject NUL and any remaining control characters, except LF in the description.
 - Preserve capitalization, accents, punctuation, and emoji. Do not restrict names to ASCII letters, require multiple words, or silently truncate long values. Avoid additional Unicode normalization initially.
-- Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters. Bound raw field bytes separately before normalization so whitespace or multibyte input cannot cause unbounded allocation.
+- Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters, so error messages should not mention numerical character limits. Bound raw field bytes separately before normalization so whitespace or multibyte input cannot cause unbounded allocation.
 - Treat all visitor text as text, not HTML or Markdown. Render it through `html/template` without conversion to trusted HTML types. SQL values use bound parameters, as described in [database.md](database.md).
 
 For email, perform basic syntax validation only. Use `net/mail.ParseAddress` with ASCII, bare-address, and length checks; parsing alone also permits forms such as `Owner <owner@example.com>`, which this form should reject. Reject embedded whitespace/control characters and require a mailbox with a domain. Internationalized email is not supported initially. Do not perform DNS/SMTP checks or send verification mail.
@@ -141,11 +141,10 @@ type Details struct {
 
 type FieldErrors map[string]string // HTML field names; one actionable message per field
 
-func Normalize(details Details) Details
-func Validate(details Details) FieldErrors
+func NormalizeAndValidate(details Details) (Details, FieldErrors)
 ```
 
-`Normalize` only applies the whitespace rules above, without truncating values; call `Validate` on its result. Both functions are pure and independent of HTTP, files, database access, and network services. Keep text limits alongside these rules. Do not include a multipart file, storage path, job, or image decoder in `Details`.
+`NormalizeAndValidate` applies the whitespace rules above without truncating values, then validates the result. It returns normalized values even when validation fails. The operation is pure and independent of HTTP, files, database access, and network services. Keep normalized field-length limits with the validation code in this package. Do not include a multipart file, storage path, job, or image decoder in `Details`.
 
 The server owns form view data and maps expected image errors into the `image` field. Unexpected I/O/tool failures remain operational errors. `internal/images` owns actual image-format/resource checks and returns metadata; `internal/storage` owns staging locations, permanent storage keys, application SQL, and cleanup/reconciliation. The handler maps normalized details and validated image metadata into storage inputs. Neither text validation nor image validation writes application records. Keep request-size/admission limits in server configuration and the upload image policy explicit at the call site.
 
@@ -164,6 +163,7 @@ Keep submission records and originals for the life of the site, including manual
 
 ## Remaining choices
 
+- Whether to redisplay entered or normalized text after validation errors.
 - Whether to display the owner's name; if so, disclose that on the form and display it as entered after normalization.
 - Whether to add a gallery-only option without Gemini processing later. The initial flow includes Gemini processing for approved submissions.
 - Whether all successful generations for a photo may be published or the operator selects one.
