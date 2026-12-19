@@ -8,8 +8,8 @@ The package provides:
 
 - Read-only inspection: actual format/MIME type, encoded byte size, dimensions, orientation, relevant color-profile metadata, and SHA-256 hashes of the exact encoded bytes.
 - Validation against caller-supplied policies, including successful full decoding and resource limits.
-- Preparation of reference photos, background removal, cutout normalization, and generation of resized/re-encoded delivery derivatives.
-- Results identifying the inputs, completed outputs, image metadata, processing settings, and tool/model versions. Transparent outputs can also include measured visible bounds and the alpha threshold used.
+- Preparation of reference photos, transparent PNG normalization, and generation of resized/re-encoded delivery derivatives.
+- Results identifying the inputs, completed outputs, image metadata, processing settings, and tool versions. Transparent outputs can also include measured visible bounds and the alpha threshold used.
 
 Keep these operations separate, rather than hiding the entire workflow behind one transformation. Separate operations and implementation files within `images` are sufficient initially; a later split into `images` and `imageproc` is warranted only if processing dependencies or maintenance justify it.
 
@@ -54,17 +54,9 @@ This preparation policy is an **untested production recommendation**, not a demo
 
 ## Generated balloon images
 
-The selected pipeline is **generated JPEG → rembg/IS-Net cutout → normalized transparent PNG**. Keep image-file validation, background removal, and normalization independently callable.
+Generated balloons are native transparent PNGs from [`imagegen`](imagegen.md). Validate them under the general policies, requiring actual PNG encoding matching the declared `image/png` MIME type and 8-bit RGBA with usable transparency. Reject fully opaque images and images with no pixels above the selected bounds threshold. Read actual dimensions rather than inferring them from a provider output-size setting.
 
-**Validation of the generated image:** require actual JPEG encoding matching the declared MIME type, enforce byte/dimension/pixel limits, fully decode it, and calculate its hash and dimensions. An API response containing a complete base64 payload is not proof of image-file validity. Read actual dimensions rather than treating a provider output-size setting as exact dimensions.
-
-**Background removal:** use rembg's `isnet-general-use` model to produce a soft grayscale mask and an RGBA PNG cutout. Preserve the decoded, oriented, color-converted source RGB and attach the mask as alpha. Validate the mask/cutout relationship and reject wholly transparent or wholly opaque masks as failed extractions. Supporting generated PNG inputs is a possible extension; define treatment of existing alpha before adding it.
-
-**Normalization:** require an 8-bit RGBA PNG with a usable object mask. Find exact alpha-derived bounds, add edge padding, crop, proportionally fit, and center on a transparent canvas. Keep soft alpha; a bounds threshold is not a request to binarize the image. Normalization standardizes bounding-box occupancy, not opaque-pixel count or visible height: wider subjects can be shorter.
-
-Validate the normalized PNG's encoding, canvas, alpha, and margins, and measure final visible bounds again. Bounds use top-left canvas coordinates and exclusive right/bottom edges; `image.Rectangle.Max` is exclusive. Scene metadata uses **alpha > 8**, as specified in [scene.md](scene.md).
-
-Successful processing does not establish that the extraction is visually correct. It can erase real foreground or leave holes, halos, and clipped details that normalization cannot fix. The detailed [balloon cutout processing recommendations](balloon_cutouts.md) preserve the tested tool settings, model checksum, resource observations, normalization defaults, and verification steps.
+Keep validation and normalization independently callable. Normalization finds alpha-derived bounds, adds edge padding, crops, proportionally fits, and centers on a transparent canvas. See [balloon_cutouts.md](balloon_cutouts.md) for defaults, pixel processing, and verification, and [scene.md](scene.md) for the visible-bounds contract.
 
 ## Preparing images for presentation
 
@@ -90,8 +82,8 @@ AVIF also supports transparency and can be evaluated for cutouts. For opaque ima
 
 ## API and tool dependencies
 
-Keep inspection and validation usable without Python, rembg, model weights, libvips, or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding, but do not provide complete EXIF orientation handling, ICC color conversion, or metadata stripping.
+Keep inspection and validation usable without libvips or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding, but do not provide complete EXIF orientation handling, ICC color conversion, or metadata stripping.
 
-A `Processor` owns subprocess configuration, model-cache location, and thread settings; constructing it validates the configured local tools. Model installation is explicit, never an implicit download during processing. Supply our own Python helper around rembg rather than depending on scripts from another project. Tool setup and the tested baseline for cutout processing are in [balloon_cutouts.md](balloon_cutouts.md).
+A `Processor` owns subprocess configuration and thread settings; constructing it validates the configured local tools.
 
 Path-based transformation operations suit external tools. Provide byte-based inspection/validation too, so generated bytes can be checked without first writing a file. Avoid an elaborate input abstraction unless both forms actually require it.

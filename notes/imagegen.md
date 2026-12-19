@@ -1,10 +1,8 @@
 # Hot-air-balloon image generation
 
-The `imagegen` package makes an API call to a Gemini image-generation model with a reference photo and a prompt and returns the result. Preparation of the reference photo and processing of the result happen outside the `imagegen` package.
+The `imagegen` package sends a prepared reference photo of a dog and a prompt to Gemini to generate a transparent PNG image of a hot-air balloon with the dog as a passenger. Reference preparation, image-file validation, and normalization belong to [`images`](images.md).
 
-The prompt asks for an image of a hot-air balloon containing the dog in the reference photo as a passenger. If successful, the model returns a JPEG, which is an intermediate artifact; the background will be removed and the image normalized in separate stages outside the `imagegen` package.
-
-The code may assume that it's using the Gemini API. No provider interface or adapter layer is needed at this point.
+No provider interface or adapter layer is needed at this point.
 
 ## Gemini API
 
@@ -12,14 +10,15 @@ POST JSON to `https://generativelanguage.googleapis.com/v1beta/interactions`, wi
 
 ```json
 {
-  "model": "gemini-nano-banana-2.1",
+  "model": "gemini-nano-banana-3",
   "input": [
     { "type": "text", "text": "<exact generation prompt>" },
     { "type": "image", "mime_type": "image/jpeg", "data": "<standard base64 of raw reference-photo bytes>" }
   ],
   "response_format": {
     "type": "image",
-    "mime_type": "image/jpeg",
+    "mime_type": "image/png",
+    "background": "transparent",
     "aspect_ratio": "2:3",
     "image_size": "1K"
   },
@@ -27,25 +26,23 @@ POST JSON to `https://generativelanguage.googleapis.com/v1beta/interactions`, wi
 }
 ```
 
-Use the photo's actual MIME type; `data` is not a data URI. Leave `response_format.delivery` unset.
+Use the photo's actual MIME type; `data` is not a data URI. Leave `response_format.delivery` unset. Nano Banana 3 requires a paid-tier Gemini API key.
 
-In the response, require successful HTTP status, `status: "completed"`, and **exactly one** image in `steps[type=model_output].content[type=image]`. Require the declared `mime_type: "image/jpeg"`, decode its base64 `data`, and return the encoded image bytes with native `usage` when present. Enforce finite response-body and decoded-payload byte limits; reject empty or invalid base64 payloads. This validates the Gemini response, not the image file: the caller must verify that the returned bytes actually decode as JPEG and enforce dimension/pixel limits before storage or processing. Tested 1K outputs are **848 × 1264**, but the caller must read actual dimensions.
+In the response, require successful HTTP status, `status: "completed"`, and **exactly one** image in `steps[type=model_output].content[type=image]`. Require the declared `mime_type: "image/png"`, decode its base64 `data`, and return the encoded image bytes with native `usage` when present. Enforce finite response-body and decoded-payload byte limits while reading and decoding; reject empty or invalid base64 payloads. These are API-response checks only; the caller must validate the image file under [images.md](images.md#generated-balloon-images) before storage or normalization.
 
 Use finite deadlines (e.g. **15 seconds connect, 300 seconds total**), no redirects, and no automatic retries: timeouts/unusable responses may still be billed. Regeneration is explicit. Sanitize provider diagnostics; never expose credentials or echoed photo/base64 data.
 
 A good prompt will be supplied, based on successful experiments when prototyping this feature.
 
-Re-check [Interactions documentation](https://ai.google.dev/api/interactions-api) and model availability during Go integration.
+Re-check the [Nano Banana 3 developer guide](https://aistudio.google.com/learn/nano-banana-3-developer-guide), [Interactions documentation](https://ai.google.dev/api/interactions-api), and model availability during Go integration.
 
-### Reference-photo sizing
+### Request sizing
 
-Reference preparation belongs to [`images`](images.md). Check the selected model's current format and request-size limits when choosing the preparation policy. Base64 adds roughly one-third to the encoded photo's byte size; output settings such as `1K` do not specify reference-photo dimensions. Smaller uploads do not necessarily mean lower provider charges.
-
-The generation prototype sent existing reference files unchanged, without its own metadata-removal or resizing stage. Recorded Gemini attempts used **22 distinct JPEG references**, with longest edges of **1,500–2,295 pixels**, **1.33–3.53 megapixels**, and encoded sizes of **110,130–794,640 bytes**. Most had a 1,536-pixel longest edge. These observations do not establish an optimal input size or demonstrate a quality benefit from the proposed preparation policy.
+Check the selected model's current format and request-size limits when choosing the reference-preparation policy. Include base64's roughly one-third size overhead in request budgets. Output-size settings do not specify reference-photo dimensions.
 
 ## Draft Go public API
 
-The following is an API outline, not implementation code. It is a draft and not prescriptive. It uses the standard `context`, `encoding/json`, `net/http`, and `time` packages.
+This outline is a recommendation, not implementation code.
 
 ```go
 package imagegen
@@ -122,16 +119,14 @@ func (e *APIError) Unwrap() error
 
 `BalloonID` is caller-assigned and retained in the result on success or failure. One intended API call has one generation record and one balloon ID; there is no additional externally assigned attempt identifier. Retain that attempt's prepared reference and generated original under its balloon ID, as described in [file_storage.md](file_storage.md). Local processing retries reuse the saved image without calling `Generate` again.
 
-The package's only filesystem responsibility is reading the reference photo file; passing prepared photo bytes and their MIME type into the package would remove the dependency on the filesystem, if desired in the future.
-
 ### Behavior and boundaries
 
 - `NewGenerator` defaults the endpoint/model to those above and supplies finite HTTP deadlines when no client is provided. Disable redirects without mutating the caller's client, and require a transport that does not retry automatically. Validate configuration locally without making a paid call. Never return `APIKey` in provenance or diagnostics.
-- The model and endpoint are configurable, but this is not a generic provider API. Validate supported configuration explicitly and do not silently fall back to another model. The caller can record the resolved configuration and fixed request settings before the call; no separate provider-description API is needed.
+- The model and endpoint are configurable. Validate supported configuration explicitly and do not silently fall back to another model. The caller can record the resolved configuration and fixed request settings before the call.
 - `Generate` initializes a result with the caller's `BalloonID`, exact prompt, start time, requested model, and effective request settings before validating request fields or making a paid call. Read the prepared file once with a finite input-byte limit, hash the bytes read, and send those same bytes without resizing or re-encoding. The caller validates the input image beforehand and supplies its actual MIME type; `imagegen` checks supported MIME values but does not decode the input image. Populate `Source` once reading succeeds; its presence alone does not prove dispatch. Make one generation request and return the decoded payload, not an output file.
-- Return a non-nil `Generation` on every `Generate` return, including input failures, cancellation, and response failures. Populate all available provenance, timestamps, elapsed duration, and diagnostics alongside the error. A nil `Image` means no complete payload satisfying the API-response checks is available. Do not return partially decoded payloads as successful images. Retain model, IDs, HTTP status, and usage even if response validation or base64 decoding fails. Apply finite limits while reading the HTTP body and decoding the payload, not only after allocating the entire result.
+- Return a non-nil `Generation` on every `Generate` return, including input failures, cancellation, and response failures. Populate all available provenance, timestamps, elapsed duration, and diagnostics alongside the error. A nil `Image` means no complete payload satisfying the API-response checks is available. Do not return partially decoded payloads as successful images. Retain model, IDs, HTTP status, and usage even if response validation or base64 decoding fails.
 - `Settings` records effective explicit request settings, including defaults applied by the package, but not unknown server-side defaults. Omit credentials, prompt/photo payloads already represented separately, and echoed base64 data. Native `Usage` is optional; absent usage is not zero usage. Return only sanitized metadata, not full HTTP requests or responses.
 - Record the requested model separately from the actual model reported by Gemini. Do not invent an actual model identifier when only an alias was requested. `Outcome` describes this generation operation: `succeeded` means a valid Gemini response yielded a complete image payload; it does not mean the bytes passed image-file validation or were stored; `unknown` covers an indeterminate remote outcome such as a lost response; explicit cancellation is `canceled`, and other definite failures are `failed`. Later local failure does not erase evidence of a completed API call.
 - `MayHaveBeenBilled` is false only when it is known no charge could have occurred, such as failure before dispatch. It is true for successful paid calls and potentially billed failures, including cancellation/timeouts after dispatch and unusable responses. Preserve billing uncertainty even if a later local stage fails.
-- The application owns source-photo retention, output validation/hashing, dimensions, storage, and any optional manifest export. Record downstream image-validation or storage failures separately from the Gemini outcome; preserve the returned API metadata and bytes where possible. Such failures must not silently trigger another paid generation request.
-- Honor context cancellation. On failure, return available partial metadata alongside the error. Callers can use `errors.As` for `APIError` and `errors.Is` for wrapped cancellation/deadline errors. Never silently retry.
+- The application owns retention, downstream image validation, and storage. Record downstream failures separately from the Gemini outcome; preserve the returned API metadata and bytes where possible.
+- Honor context cancellation. Callers can use `errors.As` for `APIError` and `errors.Is` for wrapped cancellation/deadline errors.

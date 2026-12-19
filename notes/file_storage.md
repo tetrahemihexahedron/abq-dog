@@ -13,7 +13,7 @@ data/
   generated/
     <balloon-id>/
       reference.jpg                     # Exact prepared JPEG sent to Gemini
-      original.jpg                      # Exact validated generated JPEG
+      original.png                      # Exact validated generated PNG
   media/
     dogs/
       <photo-id>/
@@ -34,10 +34,10 @@ The shown width-based filenames follow the balloon [scene contract](scene.md): w
 
 - **Uploaded original:** preserve the exact accepted bytes at `uploads/<photo-id>.jpg`. Gallery variants derive from this, not the smaller Gemini reference. Do not publish the original.
 - **Prepared reference:** retain `generated/<balloon-id>/reference.jpg` before the paid call, so the exact input remains available without a preparation-history system.
-- **Generated original:** validate and save the returned JPEG at `generated/<balloon-id>/original.jpg` promptly, before cutout processing. Later failures must not discard this paid output; local preparation can be repeated from it.
+- **Generated original:** validate and save the returned PNG at `generated/<balloon-id>/original.png` promptly, before normalization. Later failures must not discard this paid output; local preparation can be repeated from it.
 - **Published variants:** keep only completed, validated delivery files under `media/dogs/` and `media/balloons/`. Formats, resizing, color handling, metadata removal, and cutout geometry follow `images.md`.
 
-Masks, raw cutouts, and normalized working PNGs are temporary. A retained `master.png` in the balloon directory is an optional future convenience for producing additional variants, not an initial requirement.
+Normalized working PNGs are temporary. A retained `master.png` in the balloon directory is an optional future convenience for producing additional variants, not an initial requirement.
 
 ## Temporary files
 
@@ -72,20 +72,20 @@ Initially publish each variant once. A retry can reuse verified completed files 
 
 ## Retention, cleanup, and backups
 
-Keep accepted originals, per-balloon references/generated originals, and published variants for the life of the site, subject to manual removal requests. Review rejection does not remove an accepted original. Scratch masks/cutouts/normalized images are disposable, not archival outputs.
+Keep accepted originals, per-balloon references/generated originals, and published variants for the life of the site, subject to manual removal requests. Review rejection does not remove an accepted original.
 
 Inspect/clean abandoned temporary files with the Go processes stopped. A small operator-run check for missing files or unexpected leftovers is sufficient; no automatic age-based sweeper is needed. Do not discard an unregistered generated output merely because recording its completion failed.
 
 Removal must include the related public variants and private files: deleting an original does not revoke its media URLs. Already downloaded/cached images cannot be recalled.
 
-Back up retained files together with the matching application data and an off-host copy; follow [database.md](database.md#backups-maintenance-and-tests) for coordinated backup/restore. Scratch work and reproducible tool caches need not be backed up. Model-cache provisioning is covered in [balloon_cutouts.md](balloon_cutouts.md).
+Back up retained files together with the matching application data and an off-host copy; follow [database.md](database.md#backups-maintenance-and-tests) for coordinated backup/restore. Scratch work need not be backed up.
 
 ## Remaining filesystem choices
 
 - Gallery filename conventions; variant sizes/formats are presentation choices covered in `images.md`.
 - Whether retaining a normalized PNG master becomes useful, and whether to retain bounded invalid provider payloads privately for diagnosis.
 - How intentional replacement/re-encoding of published variants should interact with caching, without introducing revision directories preemptively.
-- Practical scratch limits/cache locations and handling removed files when restoring older backups. Finalize these while implementing.
+- Practical scratch limits and handling removed files when restoring older backups. Finalize these while implementing.
 
 ## Filesystem tests
 
