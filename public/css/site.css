@@ -31,6 +31,7 @@
     --color-turquoise-400: hsl(196, 86%, 73%);
 
     --color-ivory: hsl(39, 50%, 90%);
+    --color-eggshell: hsl(39, 43.82%, 95.55%);
 
     --font-family-passero: "Passero", system-ui, sans-serif;
     --font-family-dmsans: "DMSans", Arial, system-ui, sans-serif;
@@ -48,7 +49,7 @@
 
     /** variables **/
 
-    --background-color-default: var(--color-ivory);
+    --background-color-default: var(--color-eggshell);
     --text-color-default: var(--color-eggplant-700);
     --font-family-default: var(--font-family-dmsans);
 
