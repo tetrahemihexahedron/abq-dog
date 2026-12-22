@@ -12,6 +12,14 @@
     font-display: block;
   }
 
+  /** TODO: load a file that has only the styles/weights actually used **/
+  @font-face {
+    font-family: "DMSans";
+    src: url("../fonts/DM_Sans/DMSans-VariableFont_opsz\,wght.woff2") format("woff2 supports variations");
+    src: url("../fonts/DM_Sans/DMSans-VariableFont_opsz\,wght.woff2") format("woff2-variations");
+    font-weight: 100 1000;
+  }
+
   /** Tokens and global CSS variables **/
 
   :root {
@@ -25,10 +33,24 @@
     --color-ivory: hsl(39, 50%, 90%);
 
     --font-family-passero: "Passero", system-ui, sans-serif;
+    --font-family-dmsans: "DMSans", Arial, system-ui, sans-serif;
+
+    --font-weight-light: 200;
+    --font-weight-regular: 400;
+    --font-weight-semibold: 650;
+    --font-weight-bold: 800;
+
+    --font-size-small: 0.875rem;
+    --font-size-regular: 1rem;
+    --font-size-large: 1.25rem;
+    --font-size-x-large: 2rem;
+    --font-size-xx-large: 3.5rem;
 
     /** variables **/
 
     --background-color-default: var(--color-ivory);
+    --text-color-default: var(--color-eggplant-700);
+    --font-family-default: var(--font-family-dmsans);
 
     --gutter-width-default: 16px;
 
@@ -50,7 +72,11 @@
   body {
     margin: 0;
 
-    /** TODO: define site's default font styles on body **/
+    /** default font styles **/
+    font-family: var(--font-family-default);
+    font-size: var(--font-size-large);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.6;
   }
 
   h1,
@@ -104,6 +130,7 @@
     min-block-size: 100svh;
 
     background-color: var(--background-color-default);
+    color: var(--text-color-default);
 
     display: flex;
     flex-direction: column;
