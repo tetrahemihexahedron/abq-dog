@@ -25,6 +25,7 @@
   :root {
     /** tokens **/
 
+    --color-eggplant-400: hsl(268, 34.23%, 43.58%);
     --color-eggplant-500: hsl(268, 30%, 32%);
     --color-eggplant-700: hsl(268, 26%, 23%);
     --color-clay-500: hsl(22, 60%, 68%);
@@ -100,6 +101,33 @@
 
   img {
     display: block;
+  }
+
+  a:link {
+    color: var(--color-eggplant-400);
+    font-weight: var(--font-weight-semibold);
+    text-decoration-color: var(--color-clay-500);
+    text-decoration-thickness: 0.15em;
+    text-underline-offset: 0.25em;
+  }
+
+  a:visited {
+    color: var(--text-color-default);
+    text-decoration-color: var(--color-eggplant-400);
+  }
+
+  a:hover, a:focus-visible {
+    color: var(--color-clay-500);
+    text-decoration-color: var(--color-eggplant-400);
+  }
+
+  a:focus-visible {
+    outline: 0.1em solid var(--color-eggplant-400);
+    outline-offset: 0.15em;
+  }
+
+  a:active {
+      color: var(--color-clay-500);
   }
 }
 
