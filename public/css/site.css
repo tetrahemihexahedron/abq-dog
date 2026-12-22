@@ -91,6 +91,18 @@
     text-wrap: balance;
   }
 
+  h1 {
+    font-size: clamp(2rem, 1.2895rem + 3.1579cqi, 3.5rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 1.2632rem + 1.0526cqi, 2rem);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.375;
+  }
+
   p,
   li,
   figcaption {
