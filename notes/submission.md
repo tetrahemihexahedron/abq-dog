@@ -56,7 +56,7 @@ Suggested starting limits, to confirm with representative phone photos and memor
 | Resource | Proposed limit |
 | --- | --- |
 | Encoded photo | **10 MiB** |
-| Entire multipart request | **11 MiB**, including fields and multipart overhead |
+| Multipart parsing budget | **11 MiB**, including fields and multipart overhead |
 | Each text field before normalization | **4 KiB** |
 | Either encoded image dimension | **12,000 pixels** |
 | Decoded pixels | **25 megapixels**, in addition to the dimension limits |
@@ -97,7 +97,7 @@ Submit using `multipart/form-data`; no JSON API is needed initially.
 
 1. Apply same-origin/CSRF protection before accepting POSTs. `POST /submit` uses Go's `http.CrossOriginProtection`. Chromium omits `Sec-Fetch-Site` at `http://caddy`, but the `Origin` fallback works because Caddy preserves the request's `Host`. This does not stop bots making direct requests.
 2. Wrap the body with `http.MaxBytesReader` **before** parsing. Keep any Caddy body limit consistent. Revisit the current ten-second Go read/write deadlines for mobile uploads; Go's write deadline also includes body reading. See [infrastructure.md](infrastructure.md).
-3. Prefer `r.MultipartReader` to bound each field/file while reading. Bound part count and reject duplicate fields, extra files, and unexpected parts apart from deliberate form-control fields. Read multipart values directly, not through helpers that merge query parameters. `ParseMultipartForm`'s memory threshold is not a total upload limit.
+3. Iterate parts with `mime/multipart.Reader` so each field/file can be bounded while reading. Read through the closing multipart boundary, ignoring any trailing epilogue. Bound part count and reject duplicate fields, extra files, and unexpected parts apart from deliberate form-control fields. Read multipart values directly, not through helpers that merge query parameters. `ParseMultipartForm`'s memory threshold is not a total upload limit.
 4. Normalize/validate text and validate the staged JPEG. Part order is not guaranteed; stage a file safely even if it arrives first. Avoid decoding when text errors already prevent acceptance, and accumulate useful field errors.
 5. Save a valid submission as **pending review**, then redirect to its `/submissions/{id}` receipt URL. Confirm receipt and explain manual review without promising generation or publication. No emails or visitor edit/removal interface are needed.
 
