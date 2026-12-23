@@ -173,6 +173,20 @@ func TestSubmitDogCrossOrigin(t *testing.T) {
 	}
 }
 
+func TestSubmitDogRejectsOversizedContentLength(t *testing.T) {
+	var logOutput bytes.Buffer
+	app := &application{logger: newLogger(&logOutput)}
+	handler := app.newHandler()
+
+	req := httptest.NewRequest(http.MethodPost, "/submit", nil)
+	req.ContentLength = 20 << 20
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	for _, tt := range []struct {
 		name   string

@@ -15,6 +15,14 @@ func (app *application) submissionForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
+	const maxBodyBytes = 11 << 20
+
+	if r.ContentLength > maxBodyBytes {
+		http.Error(w, "The submission is too large.", http.StatusRequestEntityTooLarge)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+
 	http.Error(w, "Submissions are not open yet. Nothing was saved.", http.StatusNotImplemented)
 }
 
