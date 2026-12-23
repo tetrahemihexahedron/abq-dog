@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -84,21 +85,40 @@ func TestSubmitDogRejectsOversizedContentLength(t *testing.T) {
 }
 
 func TestReadSubmissionBody(t *testing.T) {
-	const name = "  Rosie 🐾  "
-	body := strings.NewReader(dogNamePart + name + dogFormClosing)
-	details, err := readSubmissionBody(body, "dogs")
-	if err != nil {
-		t.Fatalf("reading submission body: %v", err)
-	}
-	if details.DogName != name {
-		t.Errorf("dog name = %q, want %q", details.DogName, name)
+	atLimit := strings.Repeat("🐾", maxTextFieldBytes/len("🐾"))
+
+	for _, tt := range []struct {
+		name    string
+		dogName string
+		wantErr error
+	}{
+		{"raw text is preserved", "  Rosie 🐾  ", nil},
+		{"at byte limit", atLimit, nil},
+		{"over byte limit", atLimit + "x", errTextFieldTooLarge},
+		{"oversized whitespace-padded value", strings.Repeat(" ", maxTextFieldBytes) + "Rosie", errTextFieldTooLarge},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			body := strings.NewReader(dogNamePart + tt.dogName + dogFormClosing)
+			details, err := readSubmissionBody(body, "dogs")
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if details.DogName != tt.dogName {
+				t.Errorf("dog name = %q, want %q", details.DogName, tt.dogName)
+			}
+		})
 	}
 }
 
 func TestSubmitDogMultipart(t *testing.T) {
 	app := &application{logger: newLogger(io.Discard)}
 	handler := app.newHandler()
-	oversized := strings.Repeat("x", 12<<20)
+	// Short preamble lines reach the total body limit without hitting the text-field cap.
+	preambleLine := strings.Repeat("x", 1022) + "\r\n"
+	oversizedPreamble := strings.Repeat(preambleLine, 12<<10)
 
 	for _, tt := range []struct {
 		name        string
@@ -111,8 +131,13 @@ func TestSubmitDogMultipart(t *testing.T) {
 		{"missing boundary", "multipart/form-data", strings.NewReader(dogFormBody), http.StatusBadRequest},
 		{"truncated part", dogFormContentType, strings.NewReader(dogNamePart + "Rosie"), http.StatusBadRequest},
 		{
-			"oversized part without content length", dogFormContentType,
-			io.MultiReader(strings.NewReader(dogNamePart), strings.NewReader(oversized), strings.NewReader(dogFormClosing)),
+			"oversized text field", dogFormContentType,
+			strings.NewReader(dogNamePart + strings.Repeat("x", maxTextFieldBytes+1) + dogFormClosing),
+			http.StatusRequestEntityTooLarge,
+		},
+		{
+			"oversized body without content length", dogFormContentType,
+			io.MultiReader(strings.NewReader(oversizedPreamble), strings.NewReader(dogFormBody)),
 			http.StatusRequestEntityTooLarge,
 		},
 	} {

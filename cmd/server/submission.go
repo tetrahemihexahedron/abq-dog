@@ -11,6 +11,10 @@ import (
 	"albuquerque.dog/internal/submission"
 )
 
+const maxTextFieldBytes = 4 << 10
+
+var errTextFieldTooLarge = errors.New("text field is too large")
+
 func (app *application) submissionForm(w http.ResponseWriter, r *http.Request) {
 	app.render(w, r, http.StatusOK, "submission/new.html", nil)
 }
@@ -40,7 +44,8 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 
 	if _, err := readSubmissionBody(r.Body, params["boundary"]); err != nil {
 		var sizeErr *http.MaxBytesError
-		if errors.As(err, &sizeErr) || errors.Is(err, multipart.ErrMessageTooLarge) {
+		if errors.As(err, &sizeErr) || errors.Is(err, multipart.ErrMessageTooLarge) ||
+			errors.Is(err, errTextFieldTooLarge) {
 			http.Error(w, "The submission is too large.", http.StatusRequestEntityTooLarge)
 		} else {
 			http.Error(w, "The multipart form could not be read.", http.StatusBadRequest)
@@ -64,15 +69,26 @@ func readSubmissionBody(body io.Reader, boundary string) (submission.Details, er
 		}
 
 		if part.FormName() == "dog_name" && part.FileName() == "" {
-			value, err := io.ReadAll(part)
+			value, err := readText(part)
 			if err != nil {
 				return submission.Details{}, fmt.Errorf("reading dog name: %w", err)
 			}
-			details.DogName = string(value)
+			details.DogName = value
 		} else if _, err := io.Copy(io.Discard, part); err != nil {
 			return submission.Details{}, fmt.Errorf("reading multipart part: %w", err)
 		}
 	}
 
 	return details, nil
+}
+
+func readText(part io.Reader) (string, error) {
+	value, err := io.ReadAll(io.LimitReader(part, maxTextFieldBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if len(value) > maxTextFieldBytes {
+		return "", errTextFieldTooLarge
+	}
+	return string(value), nil
 }

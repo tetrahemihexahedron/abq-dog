@@ -38,7 +38,8 @@ Use a small, explicit set of rules rather than a restrictive name regex or a gen
 - Store the normalized values; represent an omitted optional field as an empty string in form values and SQL `NULL` in storage.
 - Required fields must remain nonblank after normalization. Reject NUL and any remaining control characters, except LF in the description.
 - Preserve capitalization, accents, punctuation, and emoji. Do not restrict names to ASCII letters, require multiple words, or silently truncate long values. Avoid additional Unicode normalization initially.
-- Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters, so error messages should not mention numerical character limits. Bound raw field bytes separately before normalization so whitespace or multibyte input cannot cause unbounded allocation.
+- Count text limits with `utf8.RuneCountInString`, not `len`. These are code-point limits, not counts of visually perceived characters, so error messages should not mention numerical character limits.
+- Bound each raw text field to **4 KiB** before normalization. This leaves headroom above a 500-code-point description's maximum 2,000 UTF-8 bytes for whitespace before normalization.
 - Treat all visitor text as text, not HTML or Markdown. Render it through `html/template` without conversion to trusted HTML types. SQL values use bound parameters, as described in [database.md](database.md).
 
 For email, perform basic syntax validation only. Use `net/mail.ParseAddress` with ASCII, bare-address, and length checks; parsing alone also permits forms such as `Owner <owner@example.com>`, which this form should reject. Reject embedded whitespace/control characters and require a mailbox with a domain. Internationalized email is not supported initially. Do not perform DNS/SMTP checks or send verification mail.
@@ -101,7 +102,7 @@ Submit using `multipart/form-data`; no JSON API is needed initially.
 4. Normalize/validate text and validate the staged JPEG. Part order is not guaranteed; stage a file safely even if it arrives first. Avoid decoding when text errors already prevent acceptance, and accumulate useful field errors.
 5. Save a valid submission as **pending review**, then redirect to its `/submissions/{id}` receipt URL. Confirm receipt and explain manual review without promising generation or publication. No emails or visitor edit/removal interface are needed.
 
-Use **400** for malformed multipart structure, **413** for an oversized request/file, **415** for an unsupported request content type, and **422** for a well-formed form with field errors, including an unsupported image format. Failed cross-origin checks use **403**. Operational failures get a generic server error and are logged once at the handler boundary; temporary capacity exhaustion may use **503** with retry guidance.
+Use **400** for malformed multipart structure, **413** for an oversized request, file, or raw text field, **415** for an unsupported request content type, and **422** for a well-formed form with field errors, including an unsupported image format. Failed cross-origin checks use **403**. Operational failures get a generic server error and are logged once at the handler boundary; temporary capacity exhaustion may use **503** with retry guidance.
 
 On an error, retain text values, escaped by `html/template`, and show accessible inline errors and an error summary. Discard the staged photo and explain that it must be selected again. Do not persist a partial submission or keep a photo across form errors. Do not expose decoder diagnostics or filesystem paths.
 
