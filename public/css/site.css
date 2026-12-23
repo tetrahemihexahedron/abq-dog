@@ -141,6 +141,10 @@
   a:active {
       color: var(--color-clay-500);
   }
+
+  article {
+    padding-block: clamp(1.5rem, 0.4773rem + 4.5455cqi, 4rem);;
+  }
 }
 
 @layer components {
