@@ -89,8 +89,8 @@ func TestAbout(t *testing.T) {
 				}
 				if tt.method == http.MethodGet {
 					body := response.Body.String()
-					if !strings.Contains(body, `href="/static/css/about.css"`) {
-						t.Error("response does not contain the about page stylesheet")
+					if !strings.Contains(body, "<title>About · Dogs of Albuquerque</title>") {
+						t.Error("response does not contain the about page title")
 					}
 					if !strings.Contains(body, "<h1") {
 						t.Error("response does not contain a page heading")
