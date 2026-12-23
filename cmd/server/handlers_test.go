@@ -117,7 +117,7 @@ func TestSubmissionForm(t *testing.T) {
 		status int
 	}{
 		{http.MethodGet, http.StatusOK},
-		{http.MethodPost, http.StatusMethodNotAllowed},
+		{http.MethodPost, http.StatusNotImplemented},
 	} {
 		t.Run(tt.method, func(t *testing.T) {
 			response := httptest.NewRecorder()
