@@ -59,6 +59,9 @@
     --content-width-narrow: 45rem;
     --content-width-default: 60rem;
     --content-width-wide: 75rem;
+
+    --flow-space-default: 1rem;
+    --flow-space-large: 3rem;
   }
 
   /** Global default styles **/
@@ -210,5 +213,14 @@
 
   .content-wrapper > .gutterless {
     --gutter-width: 0px;
+  }
+
+  .flow-wrapper > * + * {
+    margin-block-start: var(--flow-space-default);
+  }
+
+  /** add extra space before headings and sections **/
+  .flow-wrapper > * + :is(section, h1, h2, h3) {
+    margin-block-start: var(--flow-space-large);
   }
 }
