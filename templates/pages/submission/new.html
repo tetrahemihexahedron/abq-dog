@@ -1,0 +1,19 @@
+{{define "title"}}Submit a dog · Dogs of Albuquerque{{end}}
+
+{{define "styles"}}
+  <link rel="stylesheet" href="/static/css/submission.css">
+{{end}}
+
+{{define "content"}}
+  <article class="flow-wrapper narrow-content">
+    <h1>Submit a dog</h1>
+    <form class="submission-form flow-wrapper" action="/submit" method="post">
+      <div class="submission-field">
+        <label for="dog-name">Dog's name</label>
+        <input type="text" id="dog-name" name="dog_name" required>
+      </div>
+      <button type="submit" disabled>Submit</button>
+      <p class="submission-note">Submissions aren’t open yet.</p>
+    </form>
+  </article>
+{{end}}

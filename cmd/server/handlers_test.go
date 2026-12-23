@@ -104,6 +104,41 @@ func TestAbout(t *testing.T) {
 	}
 }
 
+func TestSubmissionForm(t *testing.T) {
+	var logOutput bytes.Buffer
+	app, err := newApplication(config{}, newLogger(&logOutput), os.DirFS("../../templates"))
+	if err != nil {
+		t.Fatalf("initializing application: %v", err)
+	}
+	handler := app.newHandler()
+
+	for _, tt := range []struct {
+		method string
+		status int
+	}{
+		{http.MethodGet, http.StatusOK},
+		{http.MethodPost, http.StatusMethodNotAllowed},
+	} {
+		t.Run(tt.method, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(tt.method, "/submit", nil))
+
+			if response.Code != tt.status {
+				t.Fatalf("status = %d, want %d", response.Code, tt.status)
+			}
+			if tt.method == http.MethodGet {
+				if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+					t.Errorf("content type = %q, want text/html; charset=utf-8", got)
+				}
+				body := response.Body.String()
+				if !strings.Contains(body, "<form") || !strings.Contains(body, `name="dog_name"`) {
+					t.Error("response does not contain a form with the dog's name field")
+				}
+			}
+		})
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	for _, tt := range []struct {
 		name   string

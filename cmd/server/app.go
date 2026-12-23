@@ -45,6 +45,7 @@ func (app *application) newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", app.home)
 	mux.HandleFunc("GET /about", app.about)
+	mux.HandleFunc("GET /submit", app.submissionForm)
 	mux.HandleFunc("GET /healthz", app.healthcheck)
 
 	return handlerWithRequestLogger(app.logger, mux)

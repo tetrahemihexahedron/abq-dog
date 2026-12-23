@@ -10,6 +10,10 @@ func (app *application) about(w http.ResponseWriter, r *http.Request) {
 	app.render(w, r, http.StatusOK, "about/index.html", nil)
 }
 
+func (app *application) submissionForm(w http.ResponseWriter, r *http.Request) {
+	app.render(w, r, http.StatusOK, "submission/new.html", nil)
+}
+
 func (app *application) healthcheck(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
