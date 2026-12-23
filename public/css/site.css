@@ -12,29 +12,56 @@
     font-display: block;
   }
 
+  /** TODO: load a file that has only the styles/weights actually used **/
+  @font-face {
+    font-family: "DMSans";
+    src: url("../fonts/DM_Sans/DMSans-VariableFont_opsz\,wght.woff2") format("woff2 supports variations");
+    src: url("../fonts/DM_Sans/DMSans-VariableFont_opsz\,wght.woff2") format("woff2-variations");
+    font-weight: 100 1000;
+  }
+
   /** Tokens and global CSS variables **/
 
   :root {
     /** tokens **/
 
+    --color-eggplant-400: hsl(268, 34.23%, 43.58%);
     --color-eggplant-500: hsl(268, 30%, 32%);
     --color-eggplant-700: hsl(268, 26%, 23%);
     --color-clay-500: hsl(22, 60%, 68%);
     --color-turquoise-400: hsl(196, 86%, 73%);
 
     --color-ivory: hsl(39, 50%, 90%);
+    --color-eggshell: hsl(39, 43.82%, 95.55%);
 
     --font-family-passero: "Passero", system-ui, sans-serif;
+    --font-family-dmsans: "DMSans", Arial, system-ui, sans-serif;
+
+    --font-weight-light: 200;
+    --font-weight-regular: 400;
+    --font-weight-semibold: 650;
+    --font-weight-bold: 800;
+
+    --font-size-small: 0.875rem;
+    --font-size-regular: 1rem;
+    --font-size-large: 1.25rem;
+    --font-size-x-large: 2rem;
+    --font-size-xx-large: 3.5rem;
 
     /** variables **/
 
-    --background-color-default: var(--color-ivory);
+    --background-color-default: var(--color-eggshell);
+    --text-color-default: var(--color-eggplant-700);
+    --font-family-default: var(--font-family-dmsans);
 
     --gutter-width-default: 16px;
 
     --content-width-narrow: 45rem;
     --content-width-default: 60rem;
     --content-width-wide: 75rem;
+
+    --flow-space-default: 1rem;
+    --flow-space-large: 3rem;
   }
 
   /** Global default styles **/
@@ -50,7 +77,11 @@
   body {
     margin: 0;
 
-    /** TODO: define site's default font styles on body **/
+    /** default font styles **/
+    font-family: var(--font-family-default);
+    font-size: var(--font-size-large);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.6;
   }
 
   h1,
@@ -63,6 +94,18 @@
     text-wrap: balance;
   }
 
+  h1 {
+    font-size: clamp(2rem, 1.2895rem + 3.1579cqi, 3.5rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 1.2632rem + 1.0526cqi, 2rem);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.375;
+  }
+
   p,
   li,
   figcaption {
@@ -73,6 +116,37 @@
 
   img {
     display: block;
+  }
+
+  a:link {
+    color: var(--color-eggplant-400);
+    font-weight: var(--font-weight-semibold);
+    text-decoration-color: var(--color-clay-500);
+    text-decoration-thickness: 0.15em;
+    text-underline-offset: 0.25em;
+  }
+
+  a:visited {
+    color: var(--text-color-default);
+    text-decoration-color: var(--color-clay-500);
+  }
+
+  a:hover, a:focus-visible {
+    color: var(--color-clay-500);
+    text-decoration-color: var(--color-eggplant-400);
+  }
+
+  a:focus-visible {
+    outline: 0.1em solid var(--color-eggplant-400);
+    outline-offset: 0.15em;
+  }
+
+  a:active {
+      color: var(--color-clay-500);
+  }
+
+  article {
+    padding-block: clamp(1.5rem, 0.4773rem + 4.5455cqi, 4rem);;
   }
 }
 
@@ -104,6 +178,7 @@
     min-block-size: 100svh;
 
     background-color: var(--background-color-default);
+    color: var(--text-color-default);
 
     display: flex;
     flex-direction: column;
@@ -138,5 +213,14 @@
 
   .content-wrapper > .gutterless {
     --gutter-width: 0px;
+  }
+
+  .flow-wrapper > * + * {
+    margin-block-start: var(--flow-space-default);
+  }
+
+  /** add extra space before headings and sections **/
+  .flow-wrapper > * + :is(section, h1, h2, h3) {
+    margin-block-start: var(--flow-space-large);
   }
 }
