@@ -43,10 +43,11 @@ func (app *application) newServer() *http.Server {
 
 func (app *application) newHandler() http.Handler {
 	mux := http.NewServeMux()
+	csrf := http.NewCrossOriginProtection()
 	mux.HandleFunc("GET /{$}", app.home)
 	mux.HandleFunc("GET /about", app.about)
 	mux.HandleFunc("GET /submit", app.submissionForm)
-	mux.HandleFunc("POST /submit", app.submitDog)
+	mux.Handle("POST /submit", csrf.Handler(http.HandlerFunc(app.submitDog)))
 	mux.HandleFunc("GET /healthz", app.healthcheck)
 
 	return handlerWithRequestLogger(app.logger, mux)

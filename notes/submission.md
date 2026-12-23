@@ -95,7 +95,7 @@ Give each submission its own URL identifier, independent of the photo identifier
 
 Submit using `multipart/form-data`; no JSON API is needed initially.
 
-1. Apply same-origin/CSRF protection before accepting POSTs. Go's `http.CrossOriginProtection` is a suitable starting point; verify its behavior through Caddy and in HTTP development. This does not stop bots making direct requests.
+1. Apply same-origin/CSRF protection before accepting POSTs. `POST /submit` uses Go's `http.CrossOriginProtection`. Chromium omits `Sec-Fetch-Site` at `http://caddy`, but the `Origin` fallback works because Caddy preserves the request's `Host`. This does not stop bots making direct requests.
 2. Wrap the body with `http.MaxBytesReader` **before** parsing. Keep any Caddy body limit consistent. Revisit the current ten-second Go read/write deadlines for mobile uploads; Go's write deadline also includes body reading. See [infrastructure.md](infrastructure.md).
 3. Prefer `r.MultipartReader` to bound each field/file while reading. Bound part count and reject duplicate fields, extra files, and unexpected parts apart from deliberate form-control fields. Read multipart values directly, not through helpers that merge query parameters. `ParseMultipartForm`'s memory threshold is not a total upload limit.
 4. Normalize/validate text and validate the staged JPEG. Part order is not guaranteed; stage a file safely even if it arrives first. Avoid decoding when text errors already prevent acceptance, and accumulate useful field errors.

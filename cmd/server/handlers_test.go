@@ -139,6 +139,40 @@ func TestSubmissionForm(t *testing.T) {
 	}
 }
 
+func TestSubmitDogCrossOrigin(t *testing.T) {
+	var logOutput bytes.Buffer
+	app := &application{logger: newLogger(&logOutput)}
+	handler := app.newHandler()
+
+	for _, tt := range []struct {
+		name      string
+		fetchSite string
+		origin    string
+		status    int
+	}{
+		{"same-origin fetch metadata", "same-origin", "", http.StatusNotImplemented},
+		{"cross-site fetch metadata", "cross-site", "", http.StatusForbidden},
+		{"matching origin without fetch metadata", "", "http://localhost:8080", http.StatusNotImplemented},
+		{"different origin without fetch metadata", "", "http://other.example", http.StatusForbidden},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/submit", nil)
+			if tt.fetchSite != "" {
+				req.Header.Set("Sec-Fetch-Site", tt.fetchSite)
+			}
+			if tt.origin != "" {
+				req.Header.Set("Origin", tt.origin)
+			}
+
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, req)
+			if response.Code != tt.status {
+				t.Errorf("status = %d, want %d", response.Code, tt.status)
+			}
+		})
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
