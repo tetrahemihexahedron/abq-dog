@@ -28,10 +28,14 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 
+	if len(r.Header.Values("Content-Type")) != 1 {
+		http.Error(w, "There must be exactly one Content-Type header.", http.StatusBadRequest)
+		return
+	}
 	contentType := r.Header.Get("Content-Type")
 	mediaType, params, err := mime.ParseMediaType(contentType)
 	switch {
-	case err != nil && contentType != "":
+	case err != nil:
 		http.Error(w, "Invalid Content-Type header.", http.StatusBadRequest)
 		return
 	case mediaType != "multipart/form-data":

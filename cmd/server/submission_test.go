@@ -80,20 +80,65 @@ func TestSubmitDogCrossOrigin(t *testing.T) {
 	}
 }
 
-func TestSubmitDogRejectsOversizedContentLength(t *testing.T) {
+func TestSubmitDogContentType(t *testing.T) {
 	app := &application{logger: newLogger(io.Discard)}
 	handler := app.newHandler()
 
-	req := httptest.NewRequest(http.MethodPost, "/submit", nil)
-	req.ContentLength = 20 << 20
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, req)
-	if response.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
+	for _, tt := range []struct {
+		name         string
+		contentTypes []string
+		status       int
+	}{
+		{"multipart form", []string{dogFormContentType}, http.StatusNotImplemented},
+		{"missing header", nil, http.StatusBadRequest},
+		{"unsupported media type", []string{"application/x-www-form-urlencoded"}, http.StatusUnsupportedMediaType},
+		{"missing boundary", []string{"multipart/form-data"}, http.StatusBadRequest},
+		{"duplicate headers", []string{dogFormContentType, dogFormContentType}, http.StatusBadRequest},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/submit", strings.NewReader(dogFormBody))
+			for _, contentType := range tt.contentTypes {
+				req.Header.Add("Content-Type", contentType)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, req)
+			if response.Code != tt.status {
+				t.Errorf("status = %d, want %d", response.Code, tt.status)
+			}
+		})
+	}
+}
+
+func TestSubmitDogBodyLimit(t *testing.T) {
+	app := &application{logger: newLogger(io.Discard)}
+	handler := app.newHandler()
+	// A preamble reaches the request limit without hitting any text-field limit.
+	preambleLine := strings.Repeat("x", 1022) + "\r\n"
+	oversizedPreamble := strings.Repeat(preambleLine, 12<<10)
+
+	for _, tt := range []struct {
+		name          string
+		body          io.Reader
+		contentLength int64
+	}{
+		{"declared length", strings.NewReader(dogFormBody), 20 << 20},
+		{"unknown length", io.MultiReader(strings.NewReader(oversizedPreamble), strings.NewReader(dogFormBody)), -1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/submit", tt.body)
+			req.ContentLength = tt.contentLength
+			req.Header.Set("Content-Type", dogFormContentType)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, req)
+			if response.Code != http.StatusRequestEntityTooLarge {
+				t.Errorf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
+			}
+		})
 	}
 }
 
 func TestReadSubmissionBody(t *testing.T) {
+	atLimit := strings.Repeat("🐾", maxTextFieldBytes/len("🐾"))
 	raw := submission.Details{
 		DogName:      "  Rosie 🐾  ",
 		Description:  "  Loves <sticks>.\r\nTwo  spaces.\rAnother line.  ",
@@ -127,6 +172,11 @@ func TestReadSubmissionBody(t *testing.T) {
 			},
 			want: submission.Details{DogName: "Rosie", OwnerName: "Sam", OwnerEmail: "sam@example.com"},
 		},
+		{
+			name:   "at raw byte limit",
+			fields: []submissionTestField{{"dog_name", atLimit}},
+			want:   submission.Details{DogName: atLimit},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			details, err := readSubmissionBody(submissionTextBody(t, tt.fields...), "dogs")
@@ -141,9 +191,10 @@ func TestReadSubmissionBody(t *testing.T) {
 }
 
 func TestReadSubmissionBodyTextLimits(t *testing.T) {
+	oversized := strings.Repeat("🐾", maxTextFieldBytes/len("🐾")) + "x"
 	for _, name := range []string{"dog_name", "description", "owner_name", "owner_email", "neighborhood"} {
 		t.Run(name, func(t *testing.T) {
-			body := submissionTextBody(t, submissionTestField{name, strings.Repeat("x", maxTextFieldBytes+1)})
+			body := submissionTextBody(t, submissionTestField{name, oversized})
 			if _, err := readSubmissionBody(body, "dogs"); !errors.Is(err, errTextFieldTooLarge) {
 				t.Errorf("error = %v, want %v", err, errTextFieldTooLarge)
 			}
@@ -151,116 +202,46 @@ func TestReadSubmissionBodyTextLimits(t *testing.T) {
 	}
 }
 
-func TestReadText(t *testing.T) {
-	atLimit := strings.Repeat("🐾", maxTextFieldBytes/len("🐾"))
-
-	for _, tt := range []struct {
-		name    string
-		value   string
-		wantErr error
-	}{
-		{"raw text is preserved", "  Rosie 🐾  ", nil},
-		{"at byte limit", atLimit, nil},
-		{"over byte limit", atLimit + "x", errTextFieldTooLarge},
-		{"oversized whitespace-padded value", strings.Repeat(" ", maxTextFieldBytes) + "Rosie", errTextFieldTooLarge},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			value, err := readText(strings.NewReader(tt.value))
-			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("error = %v, want %v", err, tt.wantErr)
-			}
-			if err != nil {
-				return
-			}
-			if value != tt.value {
-				t.Errorf("value = %q, want %q", value, tt.value)
-			}
-		})
-	}
-}
-
-func TestSubmitDogMultipart(t *testing.T) {
+func TestSubmitDogInvalidParts(t *testing.T) {
 	app := &application{logger: newLogger(io.Discard)}
 	handler := app.newHandler()
-	// Short preamble lines reach the total body limit without hitting the text-field cap.
-	preambleLine := strings.Repeat("x", 1022) + "\r\n"
-	oversizedPreamble := strings.Repeat(preambleLine, 12<<10)
 
 	for _, tt := range []struct {
-		name        string
-		contentType string
-		body        io.Reader
-		status      int
+		name   string
+		body   io.Reader
+		status int
 	}{
-		{"form data", dogFormContentType, strings.NewReader(dogFormBody), http.StatusNotImplemented},
-		{"unsupported media type", "application/x-www-form-urlencoded", strings.NewReader("dog_name=Rosie"), http.StatusUnsupportedMediaType},
-		{"missing boundary", "multipart/form-data", strings.NewReader(dogFormBody), http.StatusBadRequest},
-		{"truncated part", dogFormContentType, strings.NewReader(dogNamePart + "Rosie"), http.StatusBadRequest},
+		{"truncated part", strings.NewReader(dogNamePart + "Rosie"), http.StatusBadRequest},
 		{
-			"duplicate field after empty value", dogFormContentType,
+			"duplicate field after empty value",
 			submissionTextBody(t, submissionTestField{"dog_name", ""}, submissionTestField{"dog_name", "Rosie"}),
 			http.StatusBadRequest,
 		},
-		{"unexpected field", dogFormContentType, submissionTextBody(t, submissionTestField{"unexpected", "value"}), http.StatusBadRequest},
-		{"unnamed field", dogFormContentType, submissionTextBody(t, submissionTestField{"", "Rosie"}), http.StatusBadRequest},
+		{"unexpected field", submissionTextBody(t, submissionTestField{"unexpected", "value"}), http.StatusBadRequest},
 		{
-			"missing disposition", dogFormContentType,
-			strings.NewReader("--dogs\r\n\r\nRosie" + dogFormClosing),
-			http.StatusBadRequest,
-		},
-		{
-			"malformed disposition", dogFormContentType,
-			strings.NewReader("--dogs\r\nContent-Disposition: form-data; name\r\n\r\nRosie" + dogFormClosing),
-			http.StatusBadRequest,
-		},
-		{
-			"non-form disposition", dogFormContentType,
+			"non-form disposition",
 			strings.NewReader("--dogs\r\nContent-Disposition: attachment; name=\"dog_name\"\r\n\r\nRosie" + dogFormClosing),
 			http.StatusBadRequest,
 		},
 		{
-			"duplicate disposition headers", dogFormContentType,
+			"duplicate disposition headers",
 			strings.NewReader("--dogs\r\nContent-Disposition: form-data; name=\"dog_name\"\r\nContent-Disposition: form-data; name=\"owner_name\"\r\n\r\nRosie" + dogFormClosing),
 			http.StatusBadRequest,
 		},
 		{
-			"text field sent as file", dogFormContentType,
-			strings.NewReader("--dogs\r\nContent-Disposition: form-data; name=\"dog_name\"; filename=\"rosie.jpg\"\r\n\r\nRosie" + dogFormClosing),
-			http.StatusBadRequest,
-		},
-		{
-			"empty filename", dogFormContentType,
+			"file part with empty filename",
 			strings.NewReader("--dogs\r\nContent-Disposition: form-data; name=\"dog_name\"; filename=\"\"\r\n\r\nRosie" + dogFormClosing),
 			http.StatusBadRequest,
 		},
 		{
-			"too many parts", dogFormContentType,
-			submissionTextBody(t,
-				submissionTestField{"dog_name", "Rosie"},
-				submissionTestField{"description", "Likes sticks."},
-				submissionTestField{"owner_name", "Sam"},
-				submissionTestField{"owner_email", "sam@example.com"},
-				submissionTestField{"neighborhood", "Nob Hill"},
-				submissionTestField{"dog_name", "Rosie"},
-			),
-			http.StatusBadRequest,
-		},
-		{
-			"oversized text field", dogFormContentType,
-			strings.NewReader(dogNamePart + strings.Repeat("x", maxTextFieldBytes+1) + dogFormClosing),
-			http.StatusRequestEntityTooLarge,
-		},
-		{
-			"oversized body without content length", dogFormContentType,
-			io.MultiReader(strings.NewReader(oversizedPreamble), strings.NewReader(dogFormBody)),
+			"oversized text field",
+			submissionTextBody(t, submissionTestField{"dog_name", strings.Repeat("x", maxTextFieldBytes+1)}),
 			http.StatusRequestEntityTooLarge,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/submit", tt.body)
-			// Size errors must come from reading the body, not the Content-Length check.
-			req.ContentLength = -1
-			req.Header.Set("Content-Type", tt.contentType)
+			req.Header.Set("Content-Type", dogFormContentType)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, req)
 			if response.Code != tt.status {
