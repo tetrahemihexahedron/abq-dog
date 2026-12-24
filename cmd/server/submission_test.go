@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"html"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -18,7 +19,6 @@ const (
 	dogFormContentType = "multipart/form-data; boundary=dogs"
 	dogNamePart        = "--dogs\r\nContent-Disposition: form-data; name=\"dog_name\"\r\n\r\n"
 	dogFormClosing     = "\r\n--dogs--\r\n"
-	dogFormBody        = dogNamePart + "Rosie" + dogFormClosing
 )
 
 func TestSubmissionForm(t *testing.T) {
@@ -36,6 +36,9 @@ func TestSubmissionForm(t *testing.T) {
 		t.Errorf("content type = %q, want text/html; charset=utf-8", got)
 	}
 	body := response.Body.String()
+	if strings.Contains(body, `id="submission-errors"`) || strings.Contains(body, `aria-invalid="true"`) {
+		t.Error("initial form contains validation errors")
+	}
 	if !strings.Contains(body, "<form") {
 		t.Error("response does not contain a form")
 	}
@@ -62,7 +65,7 @@ func TestSubmitDogCrossOrigin(t *testing.T) {
 		{"different origin without fetch metadata", "", "http://other.example", http.StatusForbidden},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/submit", strings.NewReader(dogFormBody))
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/submit", validSubmissionBody(t))
 			req.Header.Set("Content-Type", dogFormContentType)
 			if tt.fetchSite != "" {
 				req.Header.Set("Sec-Fetch-Site", tt.fetchSite)
@@ -96,7 +99,7 @@ func TestSubmitDogContentType(t *testing.T) {
 		{"duplicate headers", []string{dogFormContentType, dogFormContentType}, http.StatusBadRequest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodPost, "/submit", strings.NewReader(dogFormBody))
+			req := httptest.NewRequest(http.MethodPost, "/submit", validSubmissionBody(t))
 			for _, contentType := range tt.contentTypes {
 				req.Header.Add("Content-Type", contentType)
 			}
@@ -121,8 +124,8 @@ func TestSubmitDogBodyLimit(t *testing.T) {
 		body          io.Reader
 		contentLength int64
 	}{
-		{"declared length", strings.NewReader(dogFormBody), 20 << 20},
-		{"unknown length", io.MultiReader(strings.NewReader(oversizedPreamble), strings.NewReader(dogFormBody)), -1},
+		{"declared length", validSubmissionBody(t), 20 << 20},
+		{"unknown length", io.MultiReader(strings.NewReader(oversizedPreamble), validSubmissionBody(t)), -1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/submit", tt.body)
@@ -134,6 +137,71 @@ func TestSubmitDogBodyLimit(t *testing.T) {
 				t.Errorf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
 			}
 		})
+	}
+}
+
+func TestSubmitDogValidationErrors(t *testing.T) {
+	app, err := newApplication(config{}, newLogger(io.Discard), os.DirFS("../../templates"))
+	if err != nil {
+		t.Fatalf("initializing application: %v", err)
+	}
+	raw := submission.Details{
+		DogName:      " \t\u2003 ",
+		Description:  " \r\nFirst line.\r\n</textarea><script>alert(1)</script>\r\n ",
+		OwnerName:    `  Sam "<script>alert(2)</script>"  `,
+		OwnerEmail:   " not-an-email ",
+		Neighborhood: " Nob\u2003Hill ",
+	}
+	body := submissionTextBody(t,
+		submissionTestField{"dog_name", raw.DogName},
+		submissionTestField{"description", raw.Description},
+		submissionTestField{"owner_name", raw.OwnerName},
+		submissionTestField{"owner_email", raw.OwnerEmail},
+		submissionTestField{"neighborhood", raw.Neighborhood},
+	)
+	req := httptest.NewRequest(http.MethodPost, "/submit", body)
+	req.Header.Set("Content-Type", dogFormContentType)
+	response := httptest.NewRecorder()
+	app.newHandler().ServeHTTP(response, req)
+
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusUnprocessableEntity)
+	}
+	if got := response.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("content type = %q, want text/html; charset=utf-8", got)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("cache control = %q, want no-store", got)
+	}
+
+	rendered := response.Body.String()
+	for _, want := range []string{
+		`value="` + html.EscapeString(`Sam "<script>alert(2)</script>"`) + `"`,
+		html.EscapeString("First line.\n</textarea><script>alert(1)</script>"),
+		`value="not-an-email"`,
+		`value="Nob Hill"`,
+		`href="#dog-name"`,
+		`href="#owner-email"`,
+		`id="dog-name-error"`,
+		`id="owner-email-error"`,
+		`aria-describedby="dog-name-error"`,
+		`aria-describedby="owner-email-help owner-email-error"`,
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("response does not contain %q", want)
+		}
+	}
+	_, fieldErrors := submission.NormalizeAndValidate(raw)
+	for name, message := range fieldErrors {
+		if !strings.Contains(rendered, html.EscapeString(message)) {
+			t.Errorf("response does not contain the %s validation message", name)
+		}
+	}
+	if got := strings.Count(rendered, `aria-invalid="true"`); got != 2 {
+		t.Errorf("invalid field count = %d, want 2", got)
+	}
+	if strings.Contains(rendered, "<script>") {
+		t.Error("response contains unescaped submitted HTML")
 	}
 }
 
@@ -249,6 +317,15 @@ func TestSubmitDogInvalidParts(t *testing.T) {
 			}
 		})
 	}
+}
+
+func validSubmissionBody(t *testing.T) io.Reader {
+	t.Helper()
+	return submissionTextBody(t,
+		submissionTestField{"dog_name", "Rosie"},
+		submissionTestField{"owner_name", "Sam Example"},
+		submissionTestField{"owner_email", "sam@example.com"},
+	)
 }
 
 type submissionTestField struct {

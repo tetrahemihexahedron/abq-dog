@@ -1,4 +1,4 @@
-{{define "title"}}Submit a dog · Dogs of Albuquerque{{end}}
+{{define "title"}}{{if .FieldErrors}}Error: {{end}}Submit a dog · Dogs of Albuquerque{{end}}
 
 {{define "styles"}}
   <link rel="stylesheet" href="/static/css/submission.css">
@@ -9,26 +9,49 @@
     <h1>Submit a dog</h1>
     <p class="submission-note">Your dog's name, description, and neighborhood may appear on this site. The human's name and email will stay private.</p>
     <form class="submission-form flow-wrapper" action="/submit" method="post" enctype="multipart/form-data">
+      {{if .FieldErrors}}
+        <section class="submission-errors" id="submission-errors" aria-labelledby="submission-errors-title" tabindex="-1" autofocus>
+          <h2 id="submission-errors-title">Please check these fields</h2>
+          <ul>
+            {{with .FieldErrors.dog_name}}<li><a href="#dog-name">{{.}}</a></li>{{end}}
+            {{with .FieldErrors.description}}<li><a href="#description">{{.}}</a></li>{{end}}
+            {{with .FieldErrors.owner_name}}<li><a href="#owner-name">{{.}}</a></li>{{end}}
+            {{with .FieldErrors.owner_email}}<li><a href="#owner-email">{{.}}</a></li>{{end}}
+            {{with .FieldErrors.neighborhood}}<li><a href="#neighborhood">{{.}}</a></li>{{end}}
+          </ul>
+        </section>
+      {{end}}
       <div class="submission-field">
         <label for="dog-name">Dog's name</label>
-        <input type="text" id="dog-name" name="dog_name" required>
+        <input type="text" id="dog-name" name="dog_name" value="{{.Details.DogName}}" required
+          {{if .FieldErrors.dog_name}}aria-invalid="true" aria-describedby="dog-name-error"{{end}}>
+        {{with .FieldErrors.dog_name}}<p class="submission-field-error" id="dog-name-error">Error: {{.}}</p>{{end}}
       </div>
       <div class="submission-field">
         <label for="description">Short description (optional)</label>
-        <textarea id="description" name="description" rows="4"></textarea>
+        <textarea id="description" name="description" rows="4"
+          {{if .FieldErrors.description}}aria-invalid="true" aria-describedby="description-error"{{end}}>{{.Details.Description}}</textarea>
+        {{with .FieldErrors.description}}<p class="submission-field-error" id="description-error">Error: {{.}}</p>{{end}}
       </div>
       <div class="submission-field">
         <label for="owner-name">Human's name</label>
-        <input type="text" id="owner-name" name="owner_name" autocomplete="name" required>
+        <input type="text" id="owner-name" name="owner_name" value="{{.Details.OwnerName}}" autocomplete="name" required
+          {{if .FieldErrors.owner_name}}aria-invalid="true" aria-describedby="owner-name-error"{{end}}>
+        {{with .FieldErrors.owner_name}}<p class="submission-field-error" id="owner-name-error">Error: {{.}}</p>{{end}}
       </div>
       <div class="submission-field">
         <label for="owner-email">Human's email</label>
-        <input type="email" id="owner-email" name="owner_email" autocomplete="email" aria-describedby="owner-email-help" required>
+        <input type="email" id="owner-email" name="owner_email" value="{{.Details.OwnerEmail}}" autocomplete="email" required
+          aria-describedby="owner-email-help{{if .FieldErrors.owner_email}} owner-email-error{{end}}"
+          {{if .FieldErrors.owner_email}}aria-invalid="true"{{end}}>
         <p class="submission-note" id="owner-email-help">Used to help identify repeat submissions and dogs from the same household. We won’t send email.</p>
+        {{with .FieldErrors.owner_email}}<p class="submission-field-error" id="owner-email-error">Error: {{.}}</p>{{end}}
       </div>
       <div class="submission-field">
         <label for="neighborhood">Neighborhood (optional)</label>
-        <input type="text" id="neighborhood" name="neighborhood">
+        <input type="text" id="neighborhood" name="neighborhood" value="{{.Details.Neighborhood}}"
+          {{if .FieldErrors.neighborhood}}aria-invalid="true" aria-describedby="neighborhood-error"{{end}}>
+        {{with .FieldErrors.neighborhood}}<p class="submission-field-error" id="neighborhood-error">Error: {{.}}</p>{{end}}
       </div>
       <button type="submit">Submit</button>
       <p class="submission-note">Submissions aren’t open yet.</p>

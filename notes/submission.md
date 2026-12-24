@@ -104,7 +104,7 @@ Submit using `multipart/form-data`; no JSON API is needed initially.
 
 Use **400** for malformed, duplicate, unexpected, or excessive multipart parts, **413** for exceeding request, file, or raw text-field byte limits, **415** for an unsupported request content type, and **422** for a well-formed form with field errors, including an unsupported image format. Failed cross-origin checks use **403**. Operational failures get a generic server error and are logged once at the handler boundary; temporary capacity exhaustion may use **503** with retry guidance.
 
-On an error, retain text values, escaped by `html/template`, and show accessible inline errors and an error summary. Discard the staged photo and explain that it must be selected again. Do not persist a partial submission or keep a photo across form errors. Do not expose decoder diagnostics or filesystem paths.
+On a field-validation error, redisplay normalized text values without truncating them, escaped by `html/template`, and show accessible inline errors and an error summary. Discard the staged photo and explain that it must be selected again. Do not persist a partial submission or keep a photo across form errors. Do not expose decoder diagnostics or filesystem paths.
 
 Do not put owner details in redirect URLs or log submitted values or image data. See [logging.md](logging.md). Avoid caching responses containing submitted values, for example with `Cache-Control: no-store`.
 
@@ -164,7 +164,6 @@ Keep submission records and originals for the life of the site, including manual
 
 ## Remaining choices
 
-- Whether to redisplay entered or normalized text after validation errors.
 - Whether to add a gallery-only option without Gemini processing later. The initial flow includes Gemini processing for approved submissions.
 - Whether all successful generations for a photo may be published or the operator selects one.
 

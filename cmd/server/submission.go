@@ -15,8 +15,13 @@ const maxTextFieldBytes = 4 << 10
 
 var errTextFieldTooLarge = errors.New("text field is too large")
 
+type submissionFormData struct {
+	Details     submission.Details
+	FieldErrors submission.FieldErrors
+}
+
 func (app *application) submissionForm(w http.ResponseWriter, r *http.Request) {
-	app.render(w, r, http.StatusOK, "submission/new.html", nil)
+	app.render(w, r, http.StatusOK, "submission/new.html", submissionFormData{})
 }
 
 func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +51,8 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := readSubmissionBody(r.Body, params["boundary"]); err != nil {
+	details, err := readSubmissionBody(r.Body, params["boundary"])
+	if err != nil {
 		var sizeErr *http.MaxBytesError
 		if errors.As(err, &sizeErr) || errors.Is(err, multipart.ErrMessageTooLarge) ||
 			errors.Is(err, errTextFieldTooLarge) {
@@ -54,6 +60,16 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 		} else {
 			http.Error(w, "The multipart form could not be read.", http.StatusBadRequest)
 		}
+		return
+	}
+
+	details, fieldErrors := submission.NormalizeAndValidate(details)
+	if len(fieldErrors) > 0 {
+		w.Header().Set("Cache-Control", "no-store")
+		app.render(w, r, http.StatusUnprocessableEntity, "submission/new.html", submissionFormData{
+			Details:     details,
+			FieldErrors: fieldErrors,
+		})
 		return
 	}
 
