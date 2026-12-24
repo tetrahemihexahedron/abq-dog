@@ -15,6 +15,7 @@
   }
 
   .submission-field input,
+  .submission-field textarea,
   .submission-form button {
     padding: 0.5rem 0.75rem;
 
@@ -24,7 +25,8 @@
     font: inherit;
   }
 
-  .submission-field input {
+  .submission-field input,
+  .submission-field textarea {
     inline-size: 100%;
     min-inline-size: 0;
 
@@ -33,7 +35,12 @@
     color: inherit;
   }
 
-  .submission-field input:focus-visible {
+  .submission-field textarea {
+    resize: vertical;
+  }
+
+  .submission-field input:focus-visible,
+  .submission-field textarea:focus-visible {
     outline: 0.1em solid var(--color-eggplant-400);
     outline-offset: 0.15em;
   }

@@ -58,8 +58,17 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 
 func readSubmissionBody(body io.Reader, boundary string) (submission.Details, error) {
 	var details submission.Details
+	fields := map[string]*string{
+		"dog_name":     &details.DogName,
+		"description":  &details.Description,
+		"owner_name":   &details.OwnerName,
+		"owner_email":  &details.OwnerEmail,
+		"neighborhood": &details.Neighborhood,
+	}
+	seen := make(map[string]bool, len(fields))
+
 	parts := multipart.NewReader(body, boundary)
-	for {
+	for partCount := 0; ; partCount++ {
 		part, err := parts.NextRawPart()
 		if err == io.EOF {
 			break
@@ -68,15 +77,36 @@ func readSubmissionBody(body io.Reader, boundary string) (submission.Details, er
 			return submission.Details{}, fmt.Errorf("reading multipart headers: %w", err)
 		}
 
-		if part.FormName() == "dog_name" && part.FileName() == "" {
-			value, err := readText(part)
-			if err != nil {
-				return submission.Details{}, fmt.Errorf("reading dog name: %w", err)
-			}
-			details.DogName = value
-		} else if _, err := io.Copy(io.Discard, part); err != nil {
-			return submission.Details{}, fmt.Errorf("reading multipart part: %w", err)
+		if partCount >= len(fields) {
+			return submission.Details{}, errors.New("too many multipart parts")
 		}
+
+		if len(part.Header.Values("Content-Disposition")) != 1 {
+			return submission.Details{}, errors.New("multipart part must have one Content-Disposition header")
+		}
+		disposition, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		if err != nil || disposition != "form-data" || params["name"] == "" {
+			return submission.Details{}, errors.New("multipart part must have a named form-data disposition")
+		}
+		if _, hasFilename := params["filename"]; hasFilename {
+			return submission.Details{}, errors.New("file parts are not supported")
+		}
+
+		name := params["name"]
+		field, ok := fields[name]
+		if !ok {
+			return submission.Details{}, errors.New("unexpected form field")
+		}
+		if seen[name] {
+			return submission.Details{}, errors.New("duplicate form field")
+		}
+		seen[name] = true
+
+		value, err := readText(part)
+		if err != nil {
+			return submission.Details{}, fmt.Errorf("reading %s field: %w", name, err)
+		}
+		*field = value
 	}
 
 	return details, nil

@@ -7,10 +7,28 @@
 {{define "content"}}
   <article class="flow-wrapper narrow-content">
     <h1>Submit a dog</h1>
+    <p class="submission-note">Your dog's name, description, and neighborhood may appear on this site. The human's name and email will stay private.</p>
     <form class="submission-form flow-wrapper" action="/submit" method="post" enctype="multipart/form-data">
       <div class="submission-field">
         <label for="dog-name">Dog's name</label>
         <input type="text" id="dog-name" name="dog_name" required>
+      </div>
+      <div class="submission-field">
+        <label for="description">Short description (optional)</label>
+        <textarea id="description" name="description" rows="4"></textarea>
+      </div>
+      <div class="submission-field">
+        <label for="owner-name">Human's name</label>
+        <input type="text" id="owner-name" name="owner_name" autocomplete="name" required>
+      </div>
+      <div class="submission-field">
+        <label for="owner-email">Human's email</label>
+        <input type="email" id="owner-email" name="owner_email" autocomplete="email" aria-describedby="owner-email-help" required>
+        <p class="submission-note" id="owner-email-help">Used to help identify repeat submissions and dogs from the same household. We won’t send email.</p>
+      </div>
+      <div class="submission-field">
+        <label for="neighborhood">Neighborhood (optional)</label>
+        <input type="text" id="neighborhood" name="neighborhood">
       </div>
       <button type="submit">Submit</button>
       <p class="submission-note">Submissions aren’t open yet.</p>

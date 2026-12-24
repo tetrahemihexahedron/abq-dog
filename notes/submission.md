@@ -22,7 +22,7 @@ Use an ordinary server-rendered HTML form, usable without JavaScript or an accou
 ### Display, email, and submission notice
 
 - The dog's name, description, and neighborhood will be displayed. The gallery will show a prepared derivative of the original photo; the original file remains private.
-- Whether to display the owner's name is undecided. If displayed, use it as entered after normalization and say so clearly on the form. Until that choice is made, keep it private.
+- The owner's name is not displayed on the site.
 - **The owner's email stays private.** It is only a hint for identifying duplicate submissions and dogs from the same household, not a verified identity or a unique household key. Do not verify ownership/existence or send any email, including receipts or results. A short explanation on the form should make this use clear. Nonexistent addresses or someone else's address may be entered; that risk is accepted.
 
 A short description on the form is sufficient to explain public display and that the photo will be sent to Gemini to generate the balloon image. A small modal is an alternative, not an additional requirement. Submission includes agreement to this processing; no separate consent checkbox or consent-version record is needed. Gallery-only submission with a Gemini opt-out is a possible later change, not part of the initial flow.
@@ -102,7 +102,7 @@ Submit using `multipart/form-data`; no JSON API is needed initially.
 4. Normalize/validate text and validate the staged JPEG. Part order is not guaranteed; stage a file safely even if it arrives first. Avoid decoding when text errors already prevent acceptance, and accumulate useful field errors.
 5. Save a valid submission as **pending review**, then redirect to its `/submissions/{id}` receipt URL. Confirm receipt and explain manual review without promising generation or publication. No emails or visitor edit/removal interface are needed.
 
-Use **400** for malformed multipart structure, **413** for an oversized request, file, or raw text field, **415** for an unsupported request content type, and **422** for a well-formed form with field errors, including an unsupported image format. Failed cross-origin checks use **403**. Operational failures get a generic server error and are logged once at the handler boundary; temporary capacity exhaustion may use **503** with retry guidance.
+Use **400** for malformed, duplicate, unexpected, or excessive multipart parts, **413** for exceeding request, file, or raw text-field byte limits, **415** for an unsupported request content type, and **422** for a well-formed form with field errors, including an unsupported image format. Failed cross-origin checks use **403**. Operational failures get a generic server error and are logged once at the handler boundary; temporary capacity exhaustion may use **503** with retry guidance.
 
 On an error, retain text values, escaped by `html/template`, and show accessible inline errors and an error summary. Discard the staged photo and explain that it must be selected again. Do not persist a partial submission or keep a photo across form errors. Do not expose decoder diagnostics or filesystem paths.
 
@@ -165,7 +165,6 @@ Keep submission records and originals for the life of the site, including manual
 ## Remaining choices
 
 - Whether to redisplay entered or normalized text after validation errors.
-- Whether to display the owner's name; if so, disclose that on the form and display it as entered after normalization.
 - Whether to add a gallery-only option without Gemini processing later. The initial flow includes Gemini processing for approved submissions.
 - Whether all successful generations for a photo may be published or the operator selects one.
 
