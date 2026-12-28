@@ -2,7 +2,7 @@
 
 This is a small, non-commercial site, expected to be used mostly by the operator's friends. Start with the simplest well-designed, secure submission flow: a form, private storage, manual review, and background processing. Avoid accounts, automated correspondence, and elaborate abuse-prevention or moderation systems unless they become useful.
 
-The field requirements and initial workflow below are decided. Numerical limits and API outlines remain recommendations; implementation details can be finalized when the code is written. See [site.md](../site.md), [images.md](images.md), and [database.md](database.md) for the surrounding responsibilities.
+These are suggestions; implementation details can be finalized when the code is written. See [site.md](../site.md), [images.md](images.md), and [database.md](database.md) for the surrounding responsibilities.
 
 ## Form and data
 
@@ -52,13 +52,12 @@ Use browser attributes such as `required` and `type="email"` for early feedback,
 
 Accept **JPEG only** initially, with `accept="image/jpeg"` as a browser hint. Reuse `internal/images` with an upload-specific policy; do not duplicate image decoding in the form validator. A format supported by an installed tool is not automatically an accepted upload format.
 
-Suggested starting limits, to confirm with representative phone photos and memory measurements when implementing:
+Initial photo and request limits:
 
-| Resource | Proposed limit |
+| Resource | Limit |
 | --- | --- |
-| Encoded photo | **10 MiB** |
-| Multipart parsing budget | **11 MiB**, including fields and multipart overhead |
-| Each text field before normalization | **4 KiB** |
+| Encoded photo | **15 MiB** |
+| Entire multipart request | **16 MiB**, including fields and multipart overhead |
 | Either encoded image dimension | **12,000 pixels** |
 | Decoded pixels | **25 megapixels**, in addition to the dimension limits |
 
@@ -72,7 +71,7 @@ The uploaded file part's declared `Content-Type` does not determine acceptance:
 
 Use the verified actual MIME type for stored image metadata and later processing, never the client declaration. This policy concerns the file part only; the HTTP request must still be valid `multipart/form-data`.
 
-Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point for the initial 1 GB droplet. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
+Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
 
 Preserve the exact validated original bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
 
@@ -161,13 +160,6 @@ Initially, the handler can coordinate these focused operations directly. Introdu
 - Preparation and generation run in the worker. A runnable job must reference an available file. Approval, processing success, and publication are separate: publish only approved submissions with completed presentation assets. Retain generation references, generated originals, and API outcomes on later failures; local processing intermediates are disposable. Never silently repeat a paid call.
 
 Keep submission records and originals for the life of the site, including manually rejected submissions. The operator will handle submitter requests for deletion manually; no public deletion interface or additional removal notice is planned. Back up the database and retained files together, including an off-host copy, following [infrastructure.md](infrastructure.md).
-
-## Remaining choices
-
-- Whether to add a gallery-only option without Gemini processing later. The initial flow includes Gemini processing for approved submissions.
-- Whether all successful generations for a photo may be published or the operator selects one.
-
-Length/resource limits, retry-token mechanics, review tooling, and presentation wording can be finalized while implementing; they do not require more up-front infrastructure.
 
 ## Focused tests when implemented
 

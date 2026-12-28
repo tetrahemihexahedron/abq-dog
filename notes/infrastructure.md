@@ -69,7 +69,7 @@ Keep packaged assets root-owned and grant read/traverse access during the image 
 
 ### Droplet setup
 
-The initial DO droplet is a basic droplet with 1vCPU, 1GB RAM, 25 GB SSD, and 1000 GB Transfer running Ubuntu 26.04 LTS x64, with Docker engine (Docker version 29.10.1, Docker Compose version v5.8.1) and Just installed. Resources will be scaled up as needed. The DNS records and firewall have been configured to serve albuquerque.dog.
+The initial DO droplet is a basic droplet with 1vCPU, 1GB RAM, 25 GB SSD, and 1000 GB Transfer running Ubuntu 26.04 LTS x64, with Docker engine (Docker version 29.10.1, Docker Compose version v5.8.1) and Just installed. Resources will be scaled up as needed, with at least **2 GB RAM** when the submission form is deployed. The DNS records and firewall have been configured to serve albuquerque.dog.
 
 A user with sudo rights and membership in the `docker` group will deploy, using Just recipes to pull and run the released images.
 
