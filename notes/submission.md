@@ -59,7 +59,7 @@ Initial photo and request limits:
 | Encoded photo | **15 MiB** |
 | Entire multipart request | **16 MiB**, including fields and multipart overhead |
 | Each encoded image dimension | **768–12,000 pixels** |
-| Decoded pixels | **25 megapixels**, in addition to the dimension limits |
+| Decoded pixels | **25,000,000 pixels (25 MP)**, in addition to the dimension limits |
 
 Enforce byte limits while reading. Use `image/jpeg.DecodeConfig` to establish JPEG encoding and check dimension and pixel limits before requiring a successful full decode with `image/jpeg.Decode`. Do not rely on the filename extension or browser's declaration. Return useful, sanitized errors for unsupported input, decoding failures, or exceeded limits. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later worker preparation.
 
@@ -71,9 +71,9 @@ The uploaded file part's declared `Content-Type` does not determine acceptance:
 
 Use the verified actual MIME type for stored image metadata and later processing, never the client declaration. This policy concerns the file part only; the HTTP request must still be valid `multipart/form-data`.
 
-Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
+Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead; progressive JPEG coefficient buffers can substantially increase decoder memory use. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
 
-Persist one private original with the exact validated bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
+Persist one private original with the exact validated bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Hash the entire file, including metadata and any trailing bytes; JPEG decoding may stop before the end of the file. Ignore the client filename for storage paths and avoid retaining or logging it.
 
 Single-dog suitability is checked manually, not by another model or detector. Reject photos that do not feature a single dog; framing, sharpness, and sufficient identifying detail are also checked during review. Originals remain private. Prepare separate reference and gallery derivatives with orientation, sRGB conversion, and metadata removal under [images.md](images.md); do not send the unprepared original to Gemini.
 
@@ -97,7 +97,7 @@ Submit using `multipart/form-data`; no JSON API is needed initially.
 
 1. Apply same-origin/CSRF protection before accepting POSTs. `POST /submit` uses Go's `http.CrossOriginProtection`. Chromium omits `Sec-Fetch-Site` at `http://caddy`, but the `Origin` fallback works because Caddy preserves the request's `Host`. This does not stop bots making direct requests.
 2. Wrap the body with `http.MaxBytesReader` **before** parsing. Keep any Caddy body limit consistent. Revisit the current ten-second Go read/write deadlines for mobile uploads; Go's write deadline also includes body reading. See [infrastructure.md](infrastructure.md).
-3. Iterate parts with `mime/multipart.Reader` so each field/file can be bounded while reading. Read through the closing multipart boundary, ignoring any trailing epilogue. Bound part count and reject duplicate fields, extra files, and unexpected parts apart from deliberate form-control fields. Read multipart values directly, not through helpers that merge query parameters. `ParseMultipartForm`'s memory threshold is not a total upload limit.
+3. Iterate parts with `mime/multipart.Reader` so each field/file can be bounded while reading. Read through the closing multipart boundary and consume any trailing epilogue within the total request limit, ignoring its contents. Bound part count and reject duplicate fields, extra files, and unexpected parts apart from deliberate form-control fields. Read multipart values directly, not through helpers that merge query parameters. `ParseMultipartForm`'s memory threshold is not a total upload limit.
 4. Normalize/validate text and validate the staged JPEG. Part order is not guaranteed; stage a file safely even if it arrives first. Avoid decoding when text errors already prevent acceptance, and accumulate useful field errors.
 5. Save a valid submission as **pending review**, then redirect to its `/submissions/{id}` receipt URL. Confirm receipt and explain manual review without promising generation or publication. No emails or visitor edit/removal interface are needed.
 

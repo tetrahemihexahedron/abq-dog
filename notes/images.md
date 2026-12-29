@@ -82,7 +82,7 @@ AVIF also supports transparency and can be evaluated for cutouts. For opaque ima
 
 ## API and tool dependencies
 
-Upload inspection and validation use only Go's standard library, without libvips or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding; EXIF orientation handling, ICC color conversion, and metadata stripping belong to later worker preparation using processing tools.
+Upload inspection and validation use only Go's standard library, without libvips or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding; EXIF orientation handling, ICC color conversion, and metadata stripping belong to later worker preparation using processing tools. Go's JPEG decoder is synchronous and has no context-aware API; request deadlines alone do not interrupt CPU-bound decoding.
 
 A `Processor` owns subprocess configuration and thread settings; constructing it validates the configured local tools.
 
