@@ -58,10 +58,10 @@ Initial photo and request limits:
 | --- | --- |
 | Encoded photo | **15 MiB** |
 | Entire multipart request | **16 MiB**, including fields and multipart overhead |
-| Either encoded image dimension | **12,000 pixels** |
+| Each encoded image dimension | **768–12,000 pixels** |
 | Decoded pixels | **25 megapixels**, in addition to the dimension limits |
 
-Enforce byte limits while reading. Use `image/jpeg.DecodeConfig` to establish JPEG encoding and check positive encoded dimensions and pixel limits before requiring a successful full decode with `image/jpeg.Decode`. Do not rely on the filename extension or browser's declaration. Return useful, sanitized errors for unsupported input, decoding failures, or exceeded limits. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later worker preparation.
+Enforce byte limits while reading. Use `image/jpeg.DecodeConfig` to establish JPEG encoding and check dimension and pixel limits before requiring a successful full decode with `image/jpeg.Decode`. Do not rely on the filename extension or browser's declaration. Return useful, sanitized errors for unsupported input, decoding failures, or exceeded limits. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later worker preparation.
 
 The uploaded file part's declared `Content-Type` does not determine acceptance:
 
@@ -75,7 +75,7 @@ Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buf
 
 Persist one private original with the exact validated bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
 
-Single-dog suitability is checked manually, not by another model or detector. Reject photos that do not feature a single dog; minimum useful resolution and other visual-quality judgments can initially be part of review. Originals remain private. Prepare separate reference and gallery derivatives with orientation, sRGB conversion, and metadata removal under [images.md](images.md); do not send the unprepared original to Gemini.
+Single-dog suitability is checked manually, not by another model or detector. Reject photos that do not feature a single dog; framing, sharpness, and sufficient identifying detail are also checked during review. Originals remain private. Prepare separate reference and gallery derivatives with orientation, sRGB conversion, and metadata removal under [images.md](images.md); do not send the unprepared original to Gemini.
 
 ## Routes and submission identifiers
 
@@ -165,5 +165,5 @@ Keep submission records and originals for the life of the site, including manual
 
 - Text normalization and required/length boundaries, including multibyte names, punctuation, whitespace-only values, optional blanks, and malformed email forms. Use synthetic personal information.
 - Multipart/request limits, duplicate fields/files, malformed requests, cross-origin rejection, escaped retained values, field errors, and the success redirect using the URL identifier rather than the database primary key. Invalid attempts must not persist records/photos; repeated successful form tokens must redirect to the same receipt URL without creating duplicates. Check MIME warnings for contradictory declarations and no MIME-related logs for matching, missing, or generic declarations.
-- JPEG upload policy tests alongside `internal/images`: valid JPEG acceptance regardless of declaration, non-JPEG rejection even when declared as JPEG, truncated input, and byte/dimension/pixel rejection. Do not duplicate decoder tests in handler tests.
+- JPEG upload policy tests alongside `internal/images`: valid JPEG acceptance regardless of declaration, non-JPEG rejection even when declared as JPEG, truncated input, byte/pixel rejection, and minimum/maximum dimension boundaries. Do not duplicate decoder tests in handler tests.
 - Storage tests with a real temporary file-backed SQLite database: pending-review records, retained manual rejections, and job creation only after approval, plus meaningful rollback/cleanup cases. Include `go test -race ./...` in regular checks.
