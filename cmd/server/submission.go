@@ -25,7 +25,7 @@ func (app *application) submissionForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
-	const maxBodyBytes = 11 << 20
+	const maxBodyBytes = 16 << 20
 
 	if r.ContentLength > maxBodyBytes {
 		http.Error(w, "The submission is too large.", http.StatusRequestEntityTooLarge)
