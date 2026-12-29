@@ -61,7 +61,7 @@ Initial photo and request limits:
 | Either encoded image dimension | **12,000 pixels** |
 | Decoded pixels | **25 megapixels**, in addition to the dimension limits |
 
-Enforce byte limits while reading. Inspect dimensions and bound metadata parsing before full decoding, then require a successful full decode. A recognizable header is insufficient. Establish JPEG encoding from the bytes, not the filename extension or browser's declaration. Return useful, sanitized errors for unsupported, malformed, truncated, or oversized input.
+Enforce byte limits while reading. Use `image/jpeg.DecodeConfig` to establish JPEG encoding and check positive encoded dimensions and pixel limits before requiring a successful full decode with `image/jpeg.Decode`. Do not rely on the filename extension or browser's declaration. Return useful, sanitized errors for unsupported input, decoding failures, or exceeded limits. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later worker preparation.
 
 The uploaded file part's declared `Content-Type` does not determine acceptance:
 
@@ -73,7 +73,7 @@ Use the verified actual MIME type for stored image metadata and later processing
 
 Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
 
-Preserve the exact validated original bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
+Persist one private original with the exact validated bytes. Use the same immutable staged file for inspection, full validation, hashing, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
 
 Single-dog suitability is checked manually, not by another model or detector. Reject photos that do not feature a single dog; minimum useful resolution and other visual-quality judgments can initially be part of review. Originals remain private. Prepare separate reference and gallery derivatives with orientation, sRGB conversion, and metadata removal under [images.md](images.md); do not send the unprepared original to Gemini.
 

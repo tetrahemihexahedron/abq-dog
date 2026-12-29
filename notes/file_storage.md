@@ -32,7 +32,7 @@ The shown width-based filenames follow the balloon [scene contract](scene.md): w
 
 ## Retained images
 
-- **Uploaded original:** preserve the exact accepted bytes at `uploads/<photo-id>.jpg`. Gallery variants derive from this, not the smaller Gemini reference. Do not publish the original.
+- **Uploaded original:** retain one private, unmodified original at `uploads/<photo-id>.jpg`, preserving the exact accepted bytes and metadata. This is the only image file persisted upon upload; reference and presentation derivatives are prepared later in the worker. Gallery variants derive from this, not the smaller Gemini reference. Do not publish the original.
 - **Prepared reference:** retain `generated/<balloon-id>/reference.jpg` before the paid call, so the exact input remains available without a preparation-history system.
 - **Generated original:** validate and save the returned PNG at `generated/<balloon-id>/original.png` promptly, before normalization. Later failures must not discard this paid output; local preparation can be repeated from it.
 - **Published variants:** keep only completed, validated delivery files under `media/dogs/` and `media/balloons/`. Formats, resizing, color handling, metadata removal, and cutout geometry follow `images.md`.

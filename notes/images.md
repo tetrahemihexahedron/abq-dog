@@ -6,9 +6,9 @@
 
 The package provides:
 
-- Read-only inspection: actual format/MIME type, encoded byte size, dimensions, orientation, relevant color-profile metadata, and SHA-256 hashes of the exact encoded bytes.
+- Read-only inspection: actual format/MIME type, encoded byte size, encoded dimensions, and SHA-256 hashes of the exact encoded bytes.
 - Validation against caller-supplied policies, including successful full decoding and resource limits.
-- Preparation of reference photos, transparent PNG normalization, and generation of resized/re-encoded delivery derivatives.
+- Preparation of reference photos, transparent PNG normalization, and generation of resized/re-encoded delivery derivatives, including orientation and color-profile handling.
 - Results identifying the inputs, completed outputs, image metadata, processing settings, and tool versions. Transparent outputs can also include measured visible bounds and the alpha threshold used.
 
 Keep these operations separate, rather than hiding the entire workflow behind one transformation. Separate operations and implementation files within `images` are sufficient initially; a later split into `images` and `imageproc` is warranted only if processing dependencies or maintenance justify it.
@@ -22,8 +22,8 @@ Returning metadata does not require persisting it. See [database.md](database.md
 ### Inspection and validation
 
 - Validate actual bytes, not a filename extension or declared MIME type alone. Determine actual format/MIME independently of the declaration. The caller's policy determines whether a mismatch is an error (generated images) or diagnostic only (uploads, as specified in [submission.md](submission.md)). Different stages use different allowed-format policies.
-- Every policy must bound encoded bytes, dimensions, and decoded pixels. Enforce byte limits while reading, inspect dimensions and check pixel limits before full decode, and bound metadata parsing. Limit concurrent decodes as well as per-image sizes.
-- A readable header or successful inspection does not establish validity. Require successful full decoding; reject unsupported encodings and malformed or incomplete input with useful, sanitized errors.
+- Every policy must bound encoded bytes, dimensions, and decoded pixels. Enforce byte limits while reading, inspect dimensions and check pixel limits before full decode, and bound metadata parsing where required. Limit concurrent decodes as well as per-image sizes.
+- A readable header or successful inspection does not establish validity. Require successful full decoding; return useful, sanitized errors for unsupported encodings or decoding failures.
 - Neither inspection nor validation changes its input. Distinguish encoded dimensions from dimensions after applying orientation. If inspection and validation are separate calls, use the same immutable bytes or open file, not a path whose contents might change between calls. A convenience operation may combine the two.
 - Revalidate every transformation output and calculate its own metadata and hash. Do not assume metadata from an input still describes its derivative.
 
@@ -37,9 +37,9 @@ Returning metadata does not require persisting it. See [database.md](database.md
 
 ## Uploaded dog images
 
-**Validation:** initially accept JPEG only, under the policy in [submission.md](submission.md). Inspect the actual encoding, orientation, and color-profile metadata, enforce the upload's byte/dimension/pixel limits, and fully decode the file. Supporting a format in an installed tool does not automatically make it an accepted upload format.
+**Validation:** initially accept JPEG only, under the policy in [submission.md](submission.md). Use only Go's standard library to establish actual JPEG encoding, enforce the upload's byte/dimension/pixel limits, and fully decode the file. Do not inspect EXIF orientation or ICC profiles during upload validation. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later preparation. Supporting a format in an installed tool does not automatically make it an accepted upload format.
 
-**Transformations:** acceptance does not alter the uploaded bytes. Prepare separate reference and presentation derivatives using the policies below. Do not resize, strip metadata, or repeatedly recompress the original as part of validation. A validated upload is not automatically ready to send to Gemini or display publicly.
+**Transformations:** acceptance does not alter the uploaded bytes. Prepare separate reference and presentation derivatives in the worker, including orientation, sRGB conversion, and metadata removal, using the policies below. Do not resize, strip metadata, or repeatedly recompress the original as part of validation. A validated upload is not automatically ready to send to Gemini or display publicly.
 
 ## Reference images sent to Gemini
 
@@ -82,7 +82,7 @@ AVIF also supports transparency and can be evaluated for cutouts. For opaque ima
 
 ## API and tool dependencies
 
-Keep inspection and validation usable without libvips or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding, but do not provide complete EXIF orientation handling, ICC color conversion, or metadata stripping.
+Upload inspection and validation use only Go's standard library, without libvips or ExifTool. Go's `image`, `image/jpeg`, and `image/png` packages support basic inspection and decoding; EXIF orientation handling, ICC color conversion, and metadata stripping belong to later worker preparation using processing tools.
 
 A `Processor` owns subprocess configuration and thread settings; constructing it validates the configured local tools.
 
