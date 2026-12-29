@@ -9,7 +9,7 @@ default:
 [group('dev')]
 up:
     mkdir -p data/media
-    mkdir -p -m 0700 data/database
+    mkdir -p -m 0700 data/database data/tmp
     docker compose up --build -d
 
 # Stop and remove the containers, leaving bind-mounted files intact.

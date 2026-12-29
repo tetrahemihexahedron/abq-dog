@@ -10,6 +10,7 @@ x-development: &development
   working_dir: "${PWD:?Run Compose from the checkout directory}"
   environment:
     DATABASE_PATH: "${DATABASE_PATH:-data/database/abqdog.sqlite}"
+    DATA_DIR: "${DATA_DIR:-data}"
   cap_drop:
     - ALL
   security_opt:
