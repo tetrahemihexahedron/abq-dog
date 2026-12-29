@@ -6,7 +6,7 @@
 
 The package provides:
 
-- Read-only inspection: actual format/MIME type, encoded byte size, encoded dimensions, and SHA-256 hashes of the exact encoded bytes.
+- Read-only inspection: actual format/MIME type and encoded dimensions.
 - Validation against caller-supplied policies, including successful full decoding and resource limits.
 - Preparation of reference photos, transparent PNG normalization, and generation of resized/re-encoded delivery derivatives, including orientation and color-profile handling.
 - Results identifying the inputs, completed outputs, image metadata, processing settings, and tool versions. Transparent outputs can also include measured visible bounds and the alpha threshold used.
@@ -15,17 +15,17 @@ Keep these operations separate, rather than hiding the entire workflow behind on
 
 The package does not call Gemini, interpret its response schema, choose permanent storage locations, persist application records, or implement retention and publication. It also does not choose page layouts, construct URLs, or render HTML/CSS. The application coordinates `images`, `imagegen`, and `storage`; `images` does not import `imagegen` or `storage`. See [site.md](../site.md), [imagegen.md](imagegen.md), and [scene.md](scene.md) for those responsibilities.
 
-Returning metadata does not require persisting it. See [database.md](database.md#application-records) for record contents and [file_storage.md](file_storage.md) for file retention.
+Returning metadata does not require persisting it. JPEG validation does not measure encoded size or compute file hashes; upload byte limits, byte counts, and hashing belong to storage staging. See [database.md](database.md#application-records) for record contents and [file_storage.md](file_storage.md) for file retention.
 
 ## General policies
 
 ### Inspection and validation
 
 - Validate actual bytes, not a filename extension or declared MIME type alone. Determine actual format/MIME independently of the declaration. The caller's policy determines whether a mismatch is an error (generated images) or diagnostic only (uploads, as specified in [submission.md](submission.md)). Different stages use different allowed-format policies.
-- Every policy must bound encoded bytes, dimensions, and decoded pixels. Enforce byte limits while reading, inspect dimensions and check pixel limits before full decode, and bound metadata parsing where required. Limit concurrent decodes as well as per-image sizes.
+- Every workflow must bound encoded bytes, dimensions, and decoded pixels. Callers enforce encoded-byte limits before image validation; the validator checks dimensions and pixel limits before full decode. Bound metadata parsing where required. Limit concurrent decodes as well as per-image sizes.
 - A readable header or successful inspection does not establish validity. Require successful full decoding; return useful, sanitized errors for unsupported encodings or decoding failures.
 - Neither inspection nor validation changes its input. Distinguish encoded dimensions from dimensions after applying orientation. If inspection and validation are separate calls, use the same immutable bytes or open file, not a path whose contents might change between calls. A convenience operation may combine the two.
-- Revalidate every transformation output and calculate its own metadata and hash. Do not assume metadata from an input still describes its derivative.
+- Revalidate every transformation output and calculate its own metadata. Any content hash must describe the exact encoded output bytes. Do not assume metadata from an input still describes its derivative.
 
 ### Transformations
 
@@ -37,7 +37,7 @@ Returning metadata does not require persisting it. See [database.md](database.md
 
 ## Uploaded dog images
 
-**Validation:** initially accept JPEG only, under the policy in [submission.md](submission.md). Use only Go's standard library to establish actual JPEG encoding, enforce the upload's byte/dimension/pixel limits, and fully decode the file. Do not inspect EXIF orientation or ICC profiles during upload validation. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later preparation. Supporting a format in an installed tool does not automatically make it an accepted upload format.
+**Validation:** initially accept JPEG only, under the policy in [submission.md](submission.md). After storage enforces the encoded-byte limit during staging, use only Go's standard library to establish actual JPEG encoding, enforce dimension/pixel limits, and fully decode the file. Do not inspect EXIF orientation or ICC profiles during upload validation. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later preparation. Supporting a format in an installed tool does not automatically make it an accepted upload format.
 
 **Transformations:** acceptance does not alter the uploaded bytes. Prepare separate reference and presentation derivatives in the worker, including orientation, sRGB conversion, and metadata removal, using the policies below. Do not resize, strip metadata, or repeatedly recompress the original as part of validation. A validated upload is not automatically ready to send to Gemini or display publicly.
 
@@ -48,7 +48,7 @@ Prepare a reference derivative from a validated dog image:
 1. Apply orientation and sRGB conversion, then remove unnecessary metadata under the general policies.
 2. Preserve the whole dog and identifying details. Do not automatically crop, stretch, or upscale. Downsample proportionally only as needed. A **2048-pixel longest-edge cap** is an initial policy to evaluate, not a tested optimum or a Gemini requirement; a small dog within a large frame may require more detail.
 3. Use high-quality JPEG as a photo default. PNG is an alternative if supported by the selected model and within the caller's request budget. For transparent inputs, require an explicit flattening policy before JPEG encoding rather than silently discarding alpha. Avoid repeated JPEG recompression.
-4. Validate the prepared output's actual encoding/MIME type, orientation, dimensions, and encoded size, using the caller's policy for the selected model. Return metadata and a hash for the exact prepared bytes.
+4. Validate the prepared output's actual encoding/MIME type, orientation, and dimensions. The caller checks its encoded size against the selected model's request budget. Return metadata and a hash for the exact prepared bytes.
 
 This preparation policy is an **untested production recommendation**, not a demonstrated quality improvement. The caller supplies the prepared image and its validated MIME type to `imagegen`, which sends the bytes unchanged. Model request limits and request-size accounting belong to that integration, not this package.
 
@@ -86,4 +86,4 @@ Upload inspection and validation use only Go's standard library, without libvips
 
 A `Processor` owns subprocess configuration and thread settings; constructing it validates the configured local tools.
 
-Path-based transformation operations suit external tools. Provide byte-based inspection/validation too, so generated bytes can be checked without first writing a file. Avoid an elaborate input abstraction unless both forms actually require it.
+Path-based transformation operations suit external tools. Validation takes a caller-owned `io.ReadSeeker`, supporting files and `bytes.NewReader` without a separate input abstraction.

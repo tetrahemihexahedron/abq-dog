@@ -43,7 +43,7 @@ Normalized working PNGs are temporary. A retained `master.png` in the balloon di
 
 Use `data/tmp/` for incoming uploads, unfinished variants, and tool scratch work. Allocate exclusive random filenames with `os.CreateTemp`, or an `os.MkdirTemp` directory when an operation needs several files. These names are disposable, not additional photo/balloon identifiers.
 
-- Validate and finalize the same staged upload bytes. Invalid input leaves no permanent upload.
+- Enforce the upload's encoded-byte limit while staging, and calculate its whole-file byte count and hash. Validate and finalize the same staged bytes. Invalid input leaves no permanent upload.
 - Give tools explicit scratch/output paths and a per-operation `TMPDIR` where supported. Production root filesystems are read-only; do not assume `/tmp` or the current directory is writable.
 - Bound temporary disk use and concurrent processing under the submission/image policies. Free-space checks cannot guarantee that later writes will succeed; handle disk-full and other write errors.
 - Close handles and stop/wait for subprocesses before cleanup. Remove scratch work on success, failure, or cancellation, without deleting retained references or generated originals.
