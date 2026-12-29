@@ -129,6 +129,12 @@ func readSubmissionBody(body io.Reader, boundary string) (submission.Details, er
 		*field = value
 	}
 
+	// Multipart EOF marks the closing boundary, not the end of the HTTP body.
+	// Discard the epilogue through the same reader so the body limit still applies.
+	if _, err := io.Copy(io.Discard, body); err != nil {
+		return submission.Details{}, fmt.Errorf("reading multipart epilogue: %w", err)
+	}
+
 	return details, nil
 }
 
