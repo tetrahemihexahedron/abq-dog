@@ -47,6 +47,7 @@ func TestMigrateCommand(t *testing.T) {
 	// Migration mode must work without templates or loose SQL files.
 	t.Chdir(workingDir)
 	t.Setenv("DATABASE_PATH", "abqdog.sqlite")
+	t.Setenv("DATA_DIR", t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
@@ -69,6 +70,7 @@ func TestRunRejectsNewerDatabase(t *testing.T) {
 	t.Chdir("../..")
 	path := filepath.Join(t.TempDir(), "abqdog.sqlite")
 	t.Setenv("DATABASE_PATH", path)
+	t.Setenv("DATA_DIR", t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 

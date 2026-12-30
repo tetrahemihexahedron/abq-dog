@@ -9,6 +9,7 @@ import (
 
 type config struct {
 	databasePath string
+	dataDir      string
 }
 
 func loadConfig() (config, error) {
@@ -22,5 +23,18 @@ func loadConfig() (config, error) {
 		return config{}, fmt.Errorf("resolving database path: %w", err)
 	}
 
-	return config{databasePath: databasePath}, nil
+	dataDir := os.Getenv("DATA_DIR")
+	if dataDir == "" {
+		return config{}, errors.New("DATA_DIR is required")
+	}
+
+	dataDir, err = filepath.Abs(dataDir)
+	if err != nil {
+		return config{}, fmt.Errorf("resolving data directory: %w", err)
+	}
+
+	return config{
+		databasePath: databasePath,
+		dataDir:      dataDir,
+	}, nil
 }

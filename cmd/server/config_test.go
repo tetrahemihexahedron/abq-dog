@@ -6,24 +6,29 @@ import (
 	"testing"
 )
 
-func TestLoadConfigRequiresDatabasePath(t *testing.T) {
+func TestLoadConfigRequiresPaths(t *testing.T) {
 	for _, tt := range []struct {
-		name  string
-		unset bool
+		name    string
+		envName string
+		unset   bool
 	}{
-		{"unset", true},
-		{"empty", false},
+		{"database path unset", "DATABASE_PATH", true},
+		{"database path empty", "DATABASE_PATH", false},
+		{"data directory unset", "DATA_DIR", true},
+		{"data directory empty", "DATA_DIR", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("DATABASE_PATH", "")
+			t.Setenv("DATABASE_PATH", "abqdog.sqlite")
+			t.Setenv("DATA_DIR", "data")
+			t.Setenv(tt.envName, "")
 			if tt.unset {
-				if err := os.Unsetenv("DATABASE_PATH"); err != nil {
+				if err := os.Unsetenv(tt.envName); err != nil {
 					t.Fatal(err)
 				}
 			}
 
 			if _, err := loadConfig(); err == nil {
-				t.Fatal("expected an error for a missing database path")
+				t.Fatalf("expected an error for missing %s", tt.envName)
 			}
 		})
 	}
@@ -32,25 +37,44 @@ func TestLoadConfigRequiresDatabasePath(t *testing.T) {
 func TestLoadConfig(t *testing.T) {
 	workingDir := t.TempDir()
 	t.Chdir(workingDir)
-	absolutePath := filepath.Join(t.TempDir(), "abqdog.sqlite")
+	absoluteDatabasePath := filepath.Join(t.TempDir(), "abqdog.sqlite")
+	absoluteDataDir := t.TempDir()
 
 	for _, tt := range []struct {
-		name string
-		path string
-		want string
+		name             string
+		databasePath     string
+		dataDir          string
+		wantDatabasePath string
+		wantDataDir      string
 	}{
-		{"relative", "other/dogs.sqlite", filepath.Join(workingDir, "other", "dogs.sqlite")},
-		{"absolute", absolutePath, absolutePath},
+		{
+			name:             "relative",
+			databasePath:     "other/dogs.sqlite",
+			dataDir:          "photos",
+			wantDatabasePath: filepath.Join(workingDir, "other", "dogs.sqlite"),
+			wantDataDir:      filepath.Join(workingDir, "photos"),
+		},
+		{
+			name:             "absolute",
+			databasePath:     absoluteDatabasePath,
+			dataDir:          absoluteDataDir,
+			wantDatabasePath: absoluteDatabasePath,
+			wantDataDir:      absoluteDataDir,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("DATABASE_PATH", tt.path)
+			t.Setenv("DATABASE_PATH", tt.databasePath)
+			t.Setenv("DATA_DIR", tt.dataDir)
 
 			cfg, err := loadConfig()
 			if err != nil {
 				t.Fatalf("loading config: %v", err)
 			}
-			if cfg.databasePath != tt.want {
-				t.Errorf("database path = %q, want %q", cfg.databasePath, tt.want)
+			if cfg.databasePath != tt.wantDatabasePath {
+				t.Errorf("database path = %q, want %q", cfg.databasePath, tt.wantDatabasePath)
+			}
+			if cfg.dataDir != tt.wantDataDir {
+				t.Errorf("data directory = %q, want %q", cfg.dataDir, tt.wantDataDir)
 			}
 		})
 	}
