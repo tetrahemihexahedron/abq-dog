@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -41,9 +42,46 @@ func TestSubmissionForm(t *testing.T) {
 	if !strings.Contains(body, "<form") {
 		t.Error("response does not contain a form")
 	}
-	for _, name := range []string{"dog_name", "description", "owner_name", "owner_email", "neighborhood"} {
+	for _, name := range []string{"dog_name", "description", "image", "owner_name", "owner_email", "neighborhood"} {
 		if !strings.Contains(body, `name="`+name+`"`) {
 			t.Errorf("response does not contain the %s field", name)
+		}
+	}
+
+	imageInput := regexp.MustCompile(`<input\b[^>]*\bname="image"[^>]*>`).FindString(body)
+	for _, want := range []string{`type="file"`, `accept="image/jpeg"`, ` required`, `aria-describedby="image-help"`} {
+		if !strings.Contains(imageInput, want) {
+			t.Errorf("photo input does not contain %q", want)
+		}
+	}
+	if strings.Contains(imageInput, " multiple") {
+		t.Error("photo input allows multiple files")
+	}
+}
+
+func TestSubmissionFormImageError(t *testing.T) {
+	app, err := newApplication(config{}, newLogger(io.Discard), os.DirFS("../../templates"))
+	if err != nil {
+		t.Fatalf("initializing application: %v", err)
+	}
+
+	message := "Please choose a JPEG photo."
+	var output bytes.Buffer
+	err = app.templates["submission/new.html"].ExecuteTemplate(&output, "base.html", submissionFormData{
+		FieldErrors: submission.FieldErrors{"image": message},
+	})
+	if err != nil {
+		t.Fatalf("rendering form with a photo error: %v", err)
+	}
+	for _, want := range []string{
+		`href="#image"`,
+		`id="image-error"`,
+		`aria-invalid="true"`,
+		`aria-describedby="image-help image-error"`,
+		html.EscapeString(message),
+	} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("photo error markup does not contain %q", want)
 		}
 	}
 }
