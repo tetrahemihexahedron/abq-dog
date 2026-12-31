@@ -71,7 +71,27 @@ The uploaded file part's declared `Content-Type` does not determine acceptance:
 
 Use the verified actual MIME type for stored image metadata and later processing, never the client declaration. This policy concerns the file part only; the HTTP request must still be valid `multipart/form-data`.
 
-Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead; progressive JPEG coefficient buffers can substantially increase decoder memory use. One upload decode at a time, with a retryable busy response rather than an unbounded queue, is a reasonable starting point. Account separately for worker memory use. These resource safeguards are needed even with manual review; elaborate traffic limits are not.
+Bound concurrent uploads/decodes and temporary disk use. A 25-megapixel RGBA buffer alone is about 100 MB before decoder overhead; progressive JPEG coefficient buffers can substantially increase decoder memory use.
+
+Proposed bounds:
+- Allow **2 concurrent submissions**, including upload, validation, persistence and cleanup.
+- Allow **2 additional requests** to wait up to 3 seconds for an available slot.
+- Return HTTP `503 Service Unavailable` with `Retry-After: 5` if the queue is full or the wait expires.
+- Stop waiting if the request context is cancelled.
+- Make all limits configurable.
+- A waiting limit of zero means reject immediately when all active slots are occupied.
+
+To implement, use two buffered channels within middleware applied to the submission endpoint. Acquire the semaphore before reading or parsing the request body.
+
+Load-test simultaneous maximum-sized, high-resolution JPEGs before setting final concurrency limits.
+
+After deploying, monitor:
+- Active and waiting submission counts.
+- Number of 503 responses.
+- JPEG validation duration.
+- Peak container memory usage.
+
+Account separately for worker memory use.
 
 Persist one private original with the exact validated bytes. Storage records its byte count and hash while staging the complete uploaded file, including metadata and any trailing bytes; JPEG decoding may stop before the end of the file. Use the same immutable staged file for inspection, full validation, and persistence. Ignore the client filename for storage paths and avoid retaining or logging it.
 
