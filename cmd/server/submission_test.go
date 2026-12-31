@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"html"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -87,7 +90,7 @@ func TestSubmissionFormImageError(t *testing.T) {
 }
 
 func TestSubmitDogCrossOrigin(t *testing.T) {
-	app := &application{logger: newLogger(io.Discard)}
+	app := &application{config: submissionTestConfig(t), logger: newLogger(io.Discard)}
 	handler := app.newHandler()
 
 	for _, tt := range []struct {
@@ -150,7 +153,7 @@ func TestSubmitDogContentType(t *testing.T) {
 
 func TestSubmitDogBodyLimit(t *testing.T) {
 	const limit = 16 << 20
-	app := &application{logger: newLogger(io.Discard)}
+	app := &application{config: submissionTestConfig(t), logger: newLogger(io.Discard)}
 	handler := app.newHandler()
 
 	for _, tt := range []struct {
@@ -174,6 +177,7 @@ func TestSubmitDogBodyLimit(t *testing.T) {
 			if response.Code != http.StatusRequestEntityTooLarge {
 				t.Errorf("status = %d, want %d", response.Code, http.StatusRequestEntityTooLarge)
 			}
+			assertNoSubmissionFiles(t, app.config.dataDir)
 		})
 	}
 }
@@ -277,21 +281,27 @@ func TestReadSubmissionBody(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			details, err := readSubmissionBody(submissionTextBody(t, tt.fields...), "dogs")
+			input, err := readSubmissionBody(submissionTextBody(t, tt.fields...), "dogs", t.TempDir())
 			if err != nil {
 				t.Fatalf("reading submission body: %v", err)
 			}
-			if details != tt.want {
-				t.Errorf("details = %#v, want %#v", details, tt.want)
+			if input.Details != tt.want {
+				t.Errorf("details = %#v, want %#v", input.Details, tt.want)
+			}
+			if input.Image != nil {
+				defer input.Image.Discard()
+				t.Error("text-only body returned an image")
 			}
 		})
 	}
 }
 
 func TestSubmitDogInvalidParts(t *testing.T) {
-	app := &application{logger: newLogger(io.Discard)}
+	app := &application{config: submissionTestConfig(t), logger: newLogger(io.Discard)}
 	handler := app.newHandler()
 	oversizedText := strings.Repeat("🐾", maxTextFieldBytes/len("🐾")) + "x"
+	image := submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: "image bytes"}
+	const imagePart = "--dogs\r\nContent-Disposition: form-data; name=\"image\"; filename=\"dog.jpg\"\r\n\r\n"
 
 	for _, tt := range []struct {
 		name   string
@@ -325,6 +335,41 @@ func TestSubmitDogInvalidParts(t *testing.T) {
 			submissionTextBody(t, submissionTestField{"dog_name", oversizedText}),
 			http.StatusRequestEntityTooLarge,
 		},
+		{
+			"image supplied as text",
+			submissionTextBody(t, submissionTestField{"image", "not a file part"}),
+			http.StatusBadRequest,
+		},
+		{
+			"duplicate image",
+			submissionPartsBody(t, image, image),
+			http.StatusBadRequest,
+		},
+		{
+			"duplicate image after empty file",
+			submissionPartsBody(t, submissionTestPart{name: "image", isFile: true}, image),
+			http.StatusBadRequest,
+		},
+		{
+			"unexpected file after image",
+			submissionPartsBody(t, image, submissionTestPart{name: "extra", isFile: true, filename: "extra.jpg", value: "extra"}),
+			http.StatusBadRequest,
+		},
+		{
+			"oversized text after image",
+			submissionPartsBody(t, image, submissionTestPart{name: "dog_name", value: oversizedText}),
+			http.StatusRequestEntityTooLarge,
+		},
+		{
+			"truncated image",
+			strings.NewReader(imagePart + "partial image bytes"),
+			http.StatusBadRequest,
+		},
+		{
+			"malformed headers after image",
+			strings.NewReader(imagePart + "image bytes\r\n--dogs\r\ninvalid header\r\n\r\n"),
+			http.StatusBadRequest,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/submit", tt.body)
@@ -334,16 +379,19 @@ func TestSubmitDogInvalidParts(t *testing.T) {
 			if response.Code != tt.status {
 				t.Errorf("status = %d, want %d", response.Code, tt.status)
 			}
+			assertNoSubmissionFiles(t, app.config.dataDir)
 		})
 	}
 }
 
 func validSubmissionBody(t *testing.T) io.Reader {
 	t.Helper()
-	return submissionTextBody(t,
-		submissionTestField{"dog_name", "Rosie"},
-		submissionTestField{"owner_name", "Sam Example"},
-		submissionTestField{"owner_email", "sam@example.com"},
+	return submissionPartsBody(t,
+		submissionTestPart{name: "dog_name", value: "Rosie"},
+		submissionTestPart{name: "owner_name", value: "Sam Example"},
+		submissionTestPart{name: "owner_email", value: "sam@example.com"},
+		// Image validation is separate from multipart parsing and staging.
+		submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: "unvalidated image bytes"},
 	)
 }
 
@@ -354,18 +402,68 @@ type submissionTestField struct {
 
 func submissionTextBody(t *testing.T, fields ...submissionTestField) io.Reader {
 	t.Helper()
+	parts := make([]submissionTestPart, len(fields))
+	for i, field := range fields {
+		parts[i] = submissionTestPart{name: field.name, value: field.value}
+	}
+	return submissionPartsBody(t, parts...)
+}
+
+type submissionTestPart struct {
+	name     string
+	value    string
+	isFile   bool
+	filename string
+}
+
+func submissionPartsBody(t *testing.T, parts ...submissionTestPart) io.Reader {
+	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	if err := writer.SetBoundary("dogs"); err != nil {
 		t.Fatalf("setting multipart boundary: %v", err)
 	}
-	for _, field := range fields {
-		if err := writer.WriteField(field.name, field.value); err != nil {
-			t.Fatalf("writing multipart field: %v", err)
+	for _, part := range parts {
+		params := map[string]string{"name": part.name}
+		if part.isFile {
+			params["filename"] = part.filename
+		}
+		header := textproto.MIMEHeader{}
+		header.Set("Content-Disposition", mime.FormatMediaType("form-data", params))
+		if part.isFile {
+			header.Set("Content-Type", "application/octet-stream")
+		}
+		output, err := writer.CreatePart(header)
+		if err != nil {
+			t.Fatalf("creating multipart part: %v", err)
+		}
+		if _, err := io.WriteString(output, part.value); err != nil {
+			t.Fatalf("writing multipart part: %v", err)
 		}
 	}
 	if err := writer.Close(); err != nil {
 		t.Fatalf("closing multipart body: %v", err)
 	}
 	return &body
+}
+
+func submissionTestConfig(t *testing.T) config {
+	t.Helper()
+	cfg := config{dataDir: t.TempDir()}
+	if err := os.Mkdir(filepath.Join(cfg.dataDir, "tmp"), 0700); err != nil {
+		t.Fatalf("creating test staging directory: %v", err)
+	}
+	t.Cleanup(func() { assertNoSubmissionFiles(t, cfg.dataDir) })
+	return cfg
+}
+
+func assertNoSubmissionFiles(t *testing.T, dataDir string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(dataDir, "tmp"))
+	if err != nil {
+		t.Fatalf("reading staging directory: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("staging directory contains %d files, want none", len(entries))
+	}
 }
