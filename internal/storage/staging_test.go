@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,10 +30,7 @@ func TestStageFile(t *testing.T) {
 	if want := fmt.Sprintf("%x", sha256.Sum256(data)); staged.SHA256 != want {
 		t.Errorf("SHA256 = %q, want %q", staged.SHA256, want)
 	}
-	if filepath.Dir(staged.File.Name()) != dir {
-		t.Errorf("staged file %q is not in %q", staged.File.Name(), dir)
-	}
-	info, err := staged.File.Stat()
+	info, err := os.Stat(stagedFilePath(t, dir))
 	if err != nil {
 		t.Fatalf("reading staged file information: %v", err)
 	}
@@ -40,10 +38,10 @@ func TestStageFile(t *testing.T) {
 		t.Errorf("permissions = %o, want 600", info.Mode().Perm())
 	}
 
-	if _, err := staged.File.Seek(0, io.SeekStart); err != nil {
+	if _, err := staged.Seek(0, io.SeekStart); err != nil {
 		t.Fatalf("rewinding staged file: %v", err)
 	}
-	got, err := io.ReadAll(staged.File)
+	got, err := io.ReadAll(staged)
 	if err != nil {
 		t.Fatalf("reading staged file: %v", err)
 	}
@@ -58,6 +56,66 @@ func TestStageFile(t *testing.T) {
 	if err := staged.Discard(); err != nil {
 		t.Fatalf("discarding staged file again: %v", err)
 	}
+}
+
+func TestStagedFileDiscardReusedPath(t *testing.T) {
+	dir := t.TempDir()
+	staged, err := StageFile(dir, strings.NewReader("original"), 100)
+	if err != nil {
+		t.Fatalf("staging file: %v", err)
+	}
+	defer staged.Discard()
+	tempPath := stagedFilePath(t, dir)
+
+	if err := staged.Discard(); err != nil {
+		t.Fatalf("discarding staged file: %v", err)
+	}
+	if err := os.WriteFile(tempPath, []byte("replacement"), 0600); err != nil {
+		t.Fatalf("reusing temporary pathname: %v", err)
+	}
+	if err := staged.Discard(); err != nil {
+		t.Fatalf("discarding staged file again: %v", err)
+	}
+	got, err := os.ReadFile(tempPath)
+	if err != nil {
+		t.Fatalf("reading replacement file: %v", err)
+	}
+	if string(got) != "replacement" {
+		t.Errorf("replacement bytes = %q, want %q", got, "replacement")
+	}
+}
+
+func TestStagedFileDiscardRetry(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("directory permissions do not prevent removal by root")
+	}
+	dir := t.TempDir()
+	staged, err := StageFile(dir, strings.NewReader("original"), 100)
+	if err != nil {
+		t.Fatalf("staging file: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Errorf("restoring staging directory permissions: %v", err)
+		}
+		if err := staged.Discard(); err != nil {
+			t.Errorf("discarding staged file during cleanup: %v", err)
+		}
+	})
+
+	if err := os.Chmod(dir, 0500); err != nil {
+		t.Fatalf("restricting staging directory permissions: %v", err)
+	}
+	if err := staged.Discard(); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("discard error = %v, want fs.ErrPermission", err)
+	}
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatalf("restoring staging directory permissions: %v", err)
+	}
+	if err := staged.Discard(); err != nil {
+		t.Fatalf("retrying staged file cleanup: %v", err)
+	}
+	assertNoStagedFiles(t, dir)
 }
 
 func TestStageFileReadLimit(t *testing.T) {
@@ -102,7 +160,7 @@ func TestStageFileFailureCleanup(t *testing.T) {
 			}
 			var stageErr *StagingError
 			if !errors.As(err, &stageErr) {
-				t.Fatalf("error = %v, want *StageError", err)
+				t.Fatalf("error = %v, want *StagingError", err)
 			}
 			if stageErr.CleanupErr != nil {
 				t.Errorf("cleanup error = %v, want none", stageErr.CleanupErr)
@@ -114,6 +172,18 @@ func TestStageFileFailureCleanup(t *testing.T) {
 			assertNoStagedFiles(t, dir)
 		})
 	}
+}
+
+func stagedFilePath(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("reading staging directory: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("staged file count = %d, want 1", len(entries))
+	}
+	return filepath.Join(dir, entries[0].Name())
 }
 
 func assertNoStagedFiles(t *testing.T, dir string) {

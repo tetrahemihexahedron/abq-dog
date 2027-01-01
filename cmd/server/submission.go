@@ -97,7 +97,7 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 		fieldErrors["image"] = "Please choose a photo of your dog."
 	}
 	if len(fieldErrors) == 0 {
-		_, err := images.ValidateJPEG(input.Image.File, images.Limits{
+		_, err := images.ValidateJPEG(input.Image, images.Limits{
 			MinDimension: 768,
 			MaxDimension: 12_000,
 			MaxPixels:    25_000_000,

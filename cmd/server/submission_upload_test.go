@@ -61,13 +61,17 @@ func TestReadSubmissionBodyImage(t *testing.T) {
 			if input.Details != want {
 				t.Errorf("details = %#v, want %#v", input.Details, want)
 			}
-			if filepath.Dir(input.Image.File.Name()) != dir {
-				t.Errorf("staged image %q is not in %q", input.Image.File.Name(), dir)
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatalf("reading staging directory: %v", err)
 			}
-			if _, err := input.Image.File.Seek(0, io.SeekStart); err != nil {
+			if len(entries) != 1 {
+				t.Errorf("staged file count = %d, want 1", len(entries))
+			}
+			if _, err := input.Image.Seek(0, io.SeekStart); err != nil {
 				t.Fatalf("rewinding staged image: %v", err)
 			}
-			got, err := io.ReadAll(input.Image.File)
+			got, err := io.ReadAll(input.Image)
 			if err != nil {
 				t.Fatalf("reading staged image: %v", err)
 			}

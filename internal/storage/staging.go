@@ -26,18 +26,21 @@ func (err *StagingError) Error() string { return err.Err.Error() }
 
 func (err *StagingError) Unwrap() error { return err.Err }
 
-// StagedFile holds a file and its metadata. Treat the contents as immutable.
+// StagedFile provides read-only access to a temporary file and its metadata.
 // The caller should call Discard when the file is no longer needed.
+// A StagedFile must not be copied or used concurrently.
 type StagedFile struct {
-	File      *os.File
 	SizeBytes int64
 	SHA256    string
+
+	file     *os.File // Nil after closing.
+	tempPath string   // Empty after removing the temporary name.
 }
 
 // StageFile copies input into an exclusive, owner-only temporary file in dir.
 // The private directory must already exist. Input is not closed. On success,
 // the returned file is positioned at EOF. On failure, StageFile attempts to
-// discard the temporary file and returns a *StageError and no staged file.
+// discard the temporary file and returns a *StagingError and no staged file.
 func StageFile(dir string, input io.Reader, maxBytes int64) (_ *StagedFile, err error) {
 	var staged *StagedFile
 	defer func() {
@@ -61,7 +64,7 @@ func StageFile(dir string, input io.Reader, maxBytes int64) (_ *StagedFile, err 
 	if err != nil {
 		return nil, fmt.Errorf("creating staged file: %w", err)
 	}
-	staged = &StagedFile{File: file}
+	staged = &StagedFile{file: file, tempPath: file.Name()}
 
 	hash := sha256.New()
 	size, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(input, maxBytes+1))
@@ -77,14 +80,38 @@ func StageFile(dir string, input io.Reader, maxBytes int64) (_ *StagedFile, err 
 	return staged, nil
 }
 
-// Discard closes and removes the staged file. It is safe to call more than once.
+// Read reads from the staged file. It returns fs.ErrClosed after Discard.
+func (staged *StagedFile) Read(p []byte) (int, error) {
+	if staged.file == nil {
+		return 0, fs.ErrClosed
+	}
+	return staged.file.Read(p)
+}
+
+// Seek changes the read position. It returns fs.ErrClosed after Discard.
+func (staged *StagedFile) Seek(offset int64, whence int) (int64, error) {
+	if staged.file == nil {
+		return 0, fs.ErrClosed
+	}
+	return staged.file.Seek(offset, whence)
+}
+
+// Discard closes the file and removes only its temporary name. It is safe to
+// call more than once. A failed removal can be retried with another Discard.
 func (staged *StagedFile) Discard() error {
 	var err error
-	if closeErr := staged.File.Close(); closeErr != nil && !errors.Is(closeErr, fs.ErrClosed) {
-		err = fmt.Errorf("closing staged file: %w", closeErr)
+	if staged.file != nil {
+		if closeErr := staged.file.Close(); closeErr != nil {
+			err = fmt.Errorf("closing staged file: %w", closeErr)
+		}
+		staged.file = nil
 	}
-	if removeErr := os.Remove(staged.File.Name()); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
-		err = errors.Join(err, fmt.Errorf("removing staged file: %w", removeErr))
+	if staged.tempPath != "" {
+		if removeErr := os.Remove(staged.tempPath); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+			err = errors.Join(err, fmt.Errorf("removing staged file: %w", removeErr))
+		} else {
+			staged.tempPath = ""
+		}
 	}
 	return err
 }

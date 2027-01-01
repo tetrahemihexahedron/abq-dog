@@ -86,8 +86,6 @@ Back up retained files together with the matching application data and an off-ho
 - Whether retaining a normalized PNG master becomes useful, and whether to retain bounded invalid provider payloads privately for diagnosis.
 - How intentional replacement/re-encoding of published variants should interact with caching, without introducing revision directories preemptively.
 - Practical scratch limits and handling removed files when restoring older backups. Finalize these while implementing.
-- Consider keeping `StagedFile`'s writable handle private and exposing only read/seek operations, to protect the hashed bytes and cleanup target from accidental changes.
-- Consider explicit discarded/finalized state so repeated cleanup cannot remove a reused temporary pathname. Failed removal should remain retryable.
 - Consider tying staging to a validated storage root with confined `os.Root` operations, rather than relying on a caller-supplied directory being private and trusted.
 
 ## Filesystem tests
