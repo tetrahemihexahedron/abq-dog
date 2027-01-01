@@ -100,6 +100,13 @@ func TestStageFileFailureCleanup(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("error = %v, want %v", err, tt.wantErr)
 			}
+			var stageErr *StagingError
+			if !errors.As(err, &stageErr) {
+				t.Fatalf("error = %v, want *StageError", err)
+			}
+			if stageErr.CleanupErr != nil {
+				t.Errorf("cleanup error = %v, want none", stageErr.CleanupErr)
+			}
 			if staged != nil {
 				defer staged.Discard()
 				t.Error("failed staging returned a file")

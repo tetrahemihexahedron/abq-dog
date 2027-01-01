@@ -64,11 +64,15 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 
 	input, err := readSubmissionBody(r.Body, params["boundary"], filepath.Join(app.config.dataDir, "tmp"))
 	if err != nil {
+		var stagingError *storage.StagingError
+		if errors.As(err, &stagingError) && stagingError.CleanupErr != nil {
+			requestLogger(r.Context()).ErrorContext(r.Context(), "discard staged image failed", "error", stagingError.CleanupErr)
+		}
+
 		var sizeErr *http.MaxBytesError
 		var pathErr *os.PathError
 		switch {
 		case errors.As(err, &pathErr), errors.Is(err, io.ErrShortWrite):
-			// Filesystem failures include cleanup failures joined to input errors.
 			app.serverError(w, r, err)
 		case errors.As(err, &sizeErr), errors.Is(err, multipart.ErrMessageTooLarge),
 			errors.Is(err, errTextFieldTooLarge), errors.Is(err, storage.ErrFileTooLarge):
