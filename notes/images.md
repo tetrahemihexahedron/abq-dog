@@ -21,7 +21,7 @@ Returning metadata does not require persisting it. JPEG validation does not meas
 
 ### Inspection and validation
 
-- Validate actual bytes, not a filename extension or declared MIME type alone. Determine actual format/MIME independently of the declaration. The caller's policy determines whether a mismatch is an error (generated images) or diagnostic only (uploads, as specified in [submission.md](submission.md)). Different stages use different allowed-format policies.
+- Validate actual bytes, not a filename extension or declared MIME type alone. Determine actual format/MIME independently of the declaration. The caller's policy determines whether to require a matching declaration (generated images) or ignore the declaration (uploads, as specified in [submission.md](submission.md)). Different stages use different allowed-format policies.
 - Every workflow must bound encoded bytes, dimensions, and decoded pixels. Callers enforce encoded-byte limits before image validation; the validator checks dimensions and pixel limits before full decode. Bound metadata parsing where required. Limit concurrent decodes as well as per-image sizes.
 - A readable header or successful inspection does not establish validity. Require successful full decoding; return useful, sanitized errors for unsupported encodings or decoding failures.
 - Neither inspection nor validation changes its input. Distinguish encoded dimensions from dimensions after applying orientation. If inspection and validation are separate calls, use the same immutable bytes or open file, not a path whose contents might change between calls. A convenience operation may combine the two.

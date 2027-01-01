@@ -63,11 +63,7 @@ Initial photo and request limits:
 
 Enforce the file's byte limit while staging it, before image validation. Use `image/jpeg.DecodeConfig` to establish JPEG encoding and check dimension and pixel limits before requiring a successful full decode with `image/jpeg.Decode`. Do not rely on the filename extension or browser's declaration. Return useful, sanitized errors for unsupported input, decoding failures, or exceeded limits. Successful decoding does not validate all embedded metadata or trailing bytes; metadata-related failures may be discovered during later worker preparation.
 
-The uploaded file part's declared `Content-Type` does not determine acceptance:
-
-- Accept a successfully validated JPEG within the resource limits regardless of its declared MIME type. Reject non-JPEG or invalid image data even if declared as `image/jpeg`.
-- A missing or generic declaration, such as `application/octet-stream`, needs no MIME-related logging.
-- If a specific declaration contradicts the actual format, such as JPEG bytes declared as `image/png`, log one **WARN** without rejecting an otherwise valid upload. Compare parsed media types, ignoring case and parameters. The handler uses the request-scoped logger with bounded, sanitized `declared_mime` and `actual_mime` values, not raw headers or filenames; `images` itself does not log.
+Ignore the uploaded file part's declared `Content-Type`, without MIME-related logging. Accept a successfully validated JPEG within the resource limits regardless of its declaration. Reject non-JPEG or invalid image data even if declared as `image/jpeg`.
 
 Use the verified actual MIME type for stored image metadata and later processing, never the client declaration. This policy concerns the file part only; the HTTP request must still be valid `multipart/form-data`.
 
@@ -186,6 +182,6 @@ Keep submission records and originals for the life of the site, including manual
 ## Focused tests when implemented
 
 - Text normalization and required/length boundaries, including multibyte names, punctuation, whitespace-only values, optional blanks, and malformed email forms. Use synthetic personal information.
-- Multipart/request limits, duplicate fields/files, malformed requests, cross-origin rejection, escaped retained values, field errors, and the success redirect using the URL identifier rather than the database primary key. Invalid attempts must not persist records/photos; repeated successful form tokens must redirect to the same receipt URL without creating duplicates. Check MIME warnings for contradictory declarations and no MIME-related logs for matching, missing, or generic declarations.
+- Multipart/request limits, duplicate fields/files, malformed requests, cross-origin rejection, escaped retained values, field errors, and the success redirect using the URL identifier rather than the database primary key. Invalid attempts must not persist records/photos; repeated successful form tokens must redirect to the same receipt URL without creating duplicates. Check JPEG acceptance regardless of the file part's declared MIME type, without MIME-related logs.
 - JPEG upload policy tests alongside `internal/images`: valid JPEG acceptance regardless of declaration, non-JPEG rejection even when declared as JPEG, truncated input, pixel rejection, and minimum/maximum dimension boundaries. Do not duplicate decoder tests in handler tests.
 - Storage staging tests: upload byte limits and whole-file byte counts/hashes. Persistence tests with a real temporary file-backed SQLite database: pending-review records, retained manual rejections, and job creation only after approval, plus meaningful rollback/cleanup cases. Include `go test -race ./...` in regular checks.

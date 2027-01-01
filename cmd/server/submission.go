@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 
+	"albuquerque.dog/internal/images"
 	"albuquerque.dog/internal/storage"
 	"albuquerque.dog/internal/submission"
 )
@@ -95,6 +96,21 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 	if input.Image == nil || input.Image.SizeBytes == 0 {
 		fieldErrors["image"] = "Please choose a photo of your dog."
 	}
+	if len(fieldErrors) == 0 {
+		_, err := images.ValidateJPEG(input.Image.File, images.Limits{
+			MinDimension: 768,
+			MaxDimension: 12_000,
+			MaxPixels:    25_000_000,
+		})
+		if err != nil {
+			if message := submissionImageErrorMessage(err); message != "" {
+				fieldErrors["image"] = message
+			} else {
+				app.serverError(w, r, fmt.Errorf("validating submitted image: %w", err))
+				return
+			}
+		}
+	}
 	if len(fieldErrors) > 0 {
 		w.Header().Set("Cache-Control", "no-store")
 		app.render(w, r, http.StatusUnprocessableEntity, "submission/new.html", submissionFormData{
@@ -105,6 +121,21 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Error(w, "Submissions are not open yet. Nothing was saved.", http.StatusNotImplemented)
+}
+
+func submissionImageErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, images.ErrInvalidJPEG):
+		return "We couldn't read that file. Please choose a valid JPEG photo."
+	case errors.Is(err, images.ErrDimensionsTooSmall):
+		return "That photo is too small. Please choose one at least 768 pixels wide and tall."
+	case errors.Is(err, images.ErrDimensionsTooLarge):
+		return "That photo is too large. Please choose one whose width and height are smaller than 12,000 pixels."
+	case errors.Is(err, images.ErrPixelLimit):
+		return "That photo is too large. Please choose a smaller one."
+	default:
+		return ""
+	}
 }
 
 // readSubmissionBody returns raw text and any successfully staged image.

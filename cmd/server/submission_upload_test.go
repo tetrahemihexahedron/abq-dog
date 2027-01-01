@@ -79,22 +79,25 @@ func TestReadSubmissionBodyImage(t *testing.T) {
 }
 
 func TestSubmitDogImage(t *testing.T) {
-	image := submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: "unvalidated image bytes"}
+	image := submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: submissionTestJPEG(t, 768, 768)}
+	invalidImage := submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", contentType: "image/jpeg", value: "not a JPEG"}
 	for _, tt := range []struct {
 		name    string
 		image   []submissionTestPart
 		dogName string
 		status  int
 	}{
-		{"staged image", []submissionTestPart{image}, "  Rosie  ", http.StatusNotImplemented},
+		{"valid JPEG", []submissionTestPart{image}, "  Rosie  ", http.StatusNotImplemented},
+		{"invalid image declared as JPEG", []submissionTestPart{invalidImage}, "  Rosie  ", http.StatusUnprocessableEntity},
 		{"missing image", nil, "  Rosie  ", http.StatusUnprocessableEntity},
 		{"empty image", []submissionTestPart{{name: "image", isFile: true, filename: "dog.jpg"}}, "  Rosie  ", http.StatusUnprocessableEntity},
 		{"no file selected", []submissionTestPart{{name: "image", isFile: true}}, "  Rosie  ", http.StatusUnprocessableEntity},
-		{"text error after image", []submissionTestPart{image}, "  ", http.StatusUnprocessableEntity},
+		{"text error skips image validation", []submissionTestPart{invalidImage}, "  ", http.StatusUnprocessableEntity},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := submissionTestConfig(t)
-			app, err := newApplication(cfg, newLogger(io.Discard), os.DirFS("../../templates"))
+			var logOutput bytes.Buffer
+			app, err := newApplication(cfg, newLogger(&logOutput), os.DirFS("../../templates"))
 			if err != nil {
 				t.Fatalf("initializing application: %v", err)
 			}
@@ -117,12 +120,21 @@ func TestSubmitDogImage(t *testing.T) {
 					t.Errorf("cache control = %q, want no-store", got)
 				}
 				if tt.dogName != "  " {
-					for _, want := range []string{`id="image-error"`, `href="#image"`, `value="Rosie"`} {
+					for _, want := range []string{
+						`id="image-error"`, `href="#image"`, `value="Rosie"`,
+						`aria-invalid="true"`, `aria-describedby="image-help image-error"`,
+						"Please select your photo again.",
+					} {
 						if !strings.Contains(response.Body.String(), want) {
 							t.Errorf("photo error response does not contain %q", want)
 						}
 					}
+				} else if strings.Contains(response.Body.String(), `id="image-error"`) {
+					t.Error("image validation ran despite a text error")
 				}
+			}
+			if logOutput.Len() != 0 {
+				t.Errorf("log = %q, want no logs for ordinary validation", logOutput.String())
 			}
 			assertNoSubmissionFiles(t, cfg.dataDir)
 		})
@@ -141,11 +153,12 @@ func TestSubmitDogImageByteLimit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := submissionTestConfig(t)
 			app := &application{config: cfg, logger: newLogger(io.Discard)}
+			jpeg := submissionTestJPEG(t, 768, 768)
 			body := submissionPartsBody(t,
 				submissionTestPart{name: "dog_name", value: "Rosie"},
 				submissionTestPart{name: "owner_name", value: "Sam Example"},
 				submissionTestPart{name: "owner_email", value: "sam@example.com"},
-				submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: strings.Repeat("x", tt.size)},
+				submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: jpeg + strings.Repeat("x", tt.size-len(jpeg))},
 			)
 			req := httptest.NewRequest(http.MethodPost, "/submit", body)
 			req.Header.Set("Content-Type", dogFormContentType)

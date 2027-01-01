@@ -390,8 +390,7 @@ func validSubmissionBody(t *testing.T) io.Reader {
 		submissionTestPart{name: "dog_name", value: "Rosie"},
 		submissionTestPart{name: "owner_name", value: "Sam Example"},
 		submissionTestPart{name: "owner_email", value: "sam@example.com"},
-		// Image validation is separate from multipart parsing and staging.
-		submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", value: "unvalidated image bytes"},
+		submissionTestPart{name: "image", isFile: true, filename: "dog.jpg", contentType: "application/octet-stream", value: submissionTestJPEG(t, 768, 768)},
 	)
 }
 
@@ -410,10 +409,11 @@ func submissionTextBody(t *testing.T, fields ...submissionTestField) io.Reader {
 }
 
 type submissionTestPart struct {
-	name     string
-	value    string
-	isFile   bool
-	filename string
+	name        string
+	value       string
+	isFile      bool
+	filename    string
+	contentType string
 }
 
 func submissionPartsBody(t *testing.T, parts ...submissionTestPart) io.Reader {
@@ -430,8 +430,8 @@ func submissionPartsBody(t *testing.T, parts ...submissionTestPart) io.Reader {
 		}
 		header := textproto.MIMEHeader{}
 		header.Set("Content-Disposition", mime.FormatMediaType("form-data", params))
-		if part.isFile {
-			header.Set("Content-Type", "application/octet-stream")
+		if part.contentType != "" {
+			header.Set("Content-Type", part.contentType)
 		}
 		output, err := writer.CreatePart(header)
 		if err != nil {
