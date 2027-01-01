@@ -7,7 +7,6 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
-	"os"
 	"path/filepath"
 
 	"albuquerque.dog/internal/storage"
@@ -19,7 +18,10 @@ const (
 	maxImageBytes     = 15 << 20
 )
 
-var errTextFieldTooLarge = errors.New("text field is too large")
+var (
+	errBadRequest        = errors.New("bad request")
+	errTextFieldTooLarge = errors.New("text field is too large")
+)
 
 type submissionFormData struct {
 	Details     submission.Details
@@ -63,6 +65,13 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	input, err := readSubmissionBody(r.Body, params["boundary"], filepath.Join(app.config.dataDir, "tmp"))
+	if input.Image != nil {
+		defer func() {
+			if err := input.Image.Discard(); err != nil {
+				requestLogger(r.Context()).ErrorContext(r.Context(), "discard staged image failed", "error", err)
+			}
+		}()
+	}
 	if err != nil {
 		var stagingError *storage.StagingError
 		if errors.As(err, &stagingError) && stagingError.CleanupErr != nil {
@@ -70,24 +79,16 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 		}
 
 		var sizeErr *http.MaxBytesError
-		var pathErr *os.PathError
 		switch {
-		case errors.As(err, &pathErr), errors.Is(err, io.ErrShortWrite):
-			app.serverError(w, r, err)
 		case errors.As(err, &sizeErr), errors.Is(err, multipart.ErrMessageTooLarge),
 			errors.Is(err, errTextFieldTooLarge), errors.Is(err, storage.ErrFileTooLarge):
 			http.Error(w, "The submission is too large.", http.StatusRequestEntityTooLarge)
-		default:
+		case errors.Is(err, errBadRequest), errors.Is(err, io.ErrUnexpectedEOF):
 			http.Error(w, "The multipart form could not be read.", http.StatusBadRequest)
+		default:
+			app.serverError(w, r, err)
 		}
 		return
-	}
-	if input.Image != nil {
-		defer func() {
-			if err := input.Image.Discard(); err != nil {
-				requestLogger(r.Context()).ErrorContext(r.Context(), "discard staged image failed", "error", err)
-			}
-		}()
 	}
 
 	details, fieldErrors := submission.NormalizeAndValidate(input.Details)
@@ -106,15 +107,10 @@ func (app *application) submitDog(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "Submissions are not open yet. Nothing was saved.", http.StatusNotImplemented)
 }
 
-// readSubmissionBody returns raw text and a caller-owned staged image, if present.
-// On failure, any staged image is discarded before returning.
-func readSubmissionBody(body io.Reader, boundary, stagingDir string) (_ submissionInput, err error) {
+// readSubmissionBody returns raw text and any successfully staged image.
+// The caller owns the image and must discard it, even when parsing fails.
+func readSubmissionBody(body io.Reader, boundary, stagingDir string) (submissionInput, error) {
 	var input submissionInput
-	defer func() {
-		if err != nil && input.Image != nil {
-			err = errors.Join(err, input.Image.Discard())
-		}
-	}()
 
 	fields := map[string]*string{
 		"dog_name":     &input.Details.DogName,
@@ -133,50 +129,51 @@ func readSubmissionBody(body io.Reader, boundary, stagingDir string) (_ submissi
 			break
 		}
 		if err != nil {
-			return submissionInput{}, fmt.Errorf("reading multipart headers: %w", err)
+			// Preserve the cause so size-limit errors can take precedence over bad requests.
+			return input, fmt.Errorf("reading multipart headers: %w: %w", errBadRequest, err)
 		}
 
 		if partCount >= maxParts {
-			return submissionInput{}, errors.New("too many multipart parts")
+			return input, fmt.Errorf("%w: too many multipart parts", errBadRequest)
 		}
 
 		if len(part.Header.Values("Content-Disposition")) != 1 {
-			return submissionInput{}, errors.New("multipart part must have one Content-Disposition header")
+			return input, fmt.Errorf("%w: multipart part must have one Content-Disposition header", errBadRequest)
 		}
 		disposition, params, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
 		if err != nil || disposition != "form-data" || params["name"] == "" {
-			return submissionInput{}, errors.New("multipart part must have a named form-data disposition")
+			return input, fmt.Errorf("%w: multipart part must have a named form-data disposition", errBadRequest)
 		}
 
 		name := params["name"]
 		if seen[name] {
-			return submissionInput{}, errors.New("duplicate form field")
+			return input, fmt.Errorf("%w: duplicate form field", errBadRequest)
 		}
 		seen[name] = true
 
 		_, hasFilename := params["filename"]
 		if name == "image" {
 			if !hasFilename {
-				return submissionInput{}, errors.New("image part must be a file")
+				return input, fmt.Errorf("%w: image part must be a file", errBadRequest)
 			}
 			input.Image, err = storage.StageFile(stagingDir, part, maxImageBytes)
 			if err != nil {
-				return submissionInput{}, fmt.Errorf("staging image: %w", err)
+				return input, fmt.Errorf("staging image: %w", err)
 			}
 			continue
 		}
 
 		field, ok := fields[name]
 		if !ok {
-			return submissionInput{}, errors.New("unexpected form field")
+			return input, fmt.Errorf("%w: unexpected form field", errBadRequest)
 		}
 		if hasFilename {
-			return submissionInput{}, errors.New("text field must not be a file")
+			return input, fmt.Errorf("%w: text field must not be a file", errBadRequest)
 		}
 
 		value, err := readText(part)
 		if err != nil {
-			return submissionInput{}, fmt.Errorf("reading %s field: %w", name, err)
+			return input, fmt.Errorf("reading %s field: %w", name, err)
 		}
 		*field = value
 	}
@@ -184,7 +181,7 @@ func readSubmissionBody(body io.Reader, boundary, stagingDir string) (_ submissi
 	// Multipart EOF marks the closing boundary, not the end of the HTTP body.
 	// Discard the epilogue through the same reader so the body limit still applies.
 	if _, err := io.Copy(io.Discard, body); err != nil {
-		return submissionInput{}, fmt.Errorf("reading multipart epilogue: %w", err)
+		return input, fmt.Errorf("reading multipart epilogue: %w", err)
 	}
 
 	return input, nil

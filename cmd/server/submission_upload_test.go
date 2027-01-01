@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"albuquerque.dog/internal/submission"
 )
@@ -157,6 +158,33 @@ func TestSubmitDogImageByteLimit(t *testing.T) {
 			assertNoSubmissionFiles(t, cfg.dataDir)
 		})
 	}
+}
+
+func TestSubmitDogReadFailure(t *testing.T) {
+	cfg := submissionTestConfig(t)
+	var logOutput bytes.Buffer
+	app := &application{config: cfg, logger: newLogger(&logOutput)}
+	const prefix = "--dogs\r\nContent-Disposition: form-data; name=\"image\"; filename=\"dog.jpg\"\r\n\r\npartial image bytes"
+	body := io.MultiReader(strings.NewReader(prefix), iotest.ErrReader(io.ErrClosedPipe))
+	req := httptest.NewRequest(http.MethodPost, "/submit", body)
+	req.Header.Set("Content-Type", dogFormContentType)
+	response := httptest.NewRecorder()
+	app.newHandler().ServeHTTP(response, req)
+
+	if response.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want %d", response.Code, http.StatusInternalServerError)
+	}
+	if got := response.Body.String(); got != "Internal Server Error\n" {
+		t.Errorf("response = %q, want generic server error", got)
+	}
+	log := logOutput.String()
+	if strings.Count(log, "\n") != 1 || !strings.Contains(log, "request failed") {
+		t.Errorf("log = %q, want one request failure", log)
+	}
+	if strings.Contains(log, "dog.jpg") {
+		t.Error("log contains the client filename")
+	}
+	assertNoSubmissionFiles(t, cfg.dataDir)
 }
 
 func TestSubmitDogStagingFailure(t *testing.T) {
